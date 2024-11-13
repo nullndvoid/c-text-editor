@@ -2,6 +2,15 @@
 
 This text editor is being written for CSPP Coursework.
 
+## How to compile
+
+```sh
+mkdir build
+cd build
+cmake -GNinja .. (if developing, run with bear --) (omitting -GNinja will default to makefiles if you have no preference)
+ninja
+```
+
 ## Features
 
 * Create
@@ -20,6 +29,7 @@ This text editor is being written for CSPP Coursework.
 * Any modern C compiler
 * Ninja
 * CMake
+* Bear (used for compile-commands.json for clangd, making the LSP more responsive)
 
 ## Helpful Dependencies
 
