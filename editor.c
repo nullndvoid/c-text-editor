@@ -1,5 +1,1 @@
-#include <stdio.h>
-
-void say_hello(){
-    printf("Hello, from editor!\n");
-}
+int main(int argc, char **argv) { return 0; }
