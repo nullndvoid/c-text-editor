@@ -4,11 +4,10 @@ This text editor is being written for CSPP Coursework.
 
 ## How to compile
 
+Check [build dependencies](#build-dependencies) before running this command. It will work without Ninja and Bear, provided CMake and make are installed on your system, as well as a suitable compiler.
+
 ```sh
-mkdir build
-cd build
-cmake -GNinja .. (if developing, run with bear --) (omitting -GNinja will default to makefiles if you have no preference)
-ninja
+./build
 ```
 
 ## Features
