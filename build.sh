@@ -4,7 +4,6 @@
 
 make_found=true
 ninja_found=true
-bear_found=true
 
 if ! command -v cmake 2>&1 >/dev/null
 then
@@ -22,11 +21,6 @@ then
     ninja_found=false
 fi
 
-if ! command -v bear 2>&1 >/dev/null
-then
-    bear_found=false
-fi
-
 if ! $make_found
 then
     if ! $ninja_found
@@ -40,24 +34,11 @@ rm -rfd ./build
 mkdir ./build
 cd ./build
 
-if $bear_found
+if $ninja_found
 then
-
-    if $ninja_found
-    then
-        bear -- cmake -GNinja .. && ninja
-    else
-        bear -- cmake .. && make
-    fi
-
+    cmake -GNinja .. && ninja
 else
-
-    if $ninja_found
-    then
-        cmake -GNinja .. && ninja
-    else
-        cmake .. && make
-    fi
+    cmake .. && make
 fi
 
 cd ..
