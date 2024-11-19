@@ -1,6 +1,8 @@
-#include <editor/string.h>
 #include <stdio.h>
 #include <string.h>
+
+#include <editor/string.h>
+#include <util/fmt.h>
 
 int main(void) {
   string_t *str = str_new_from_str("Hello, world!");
@@ -11,8 +13,13 @@ int main(void) {
 
   printf("%lu, %s\n", strlen(str->str), str->str);
 
-  // This is good practice and I can confirm in GDB whether this is deallocated
-  // as expected.
+  /* Formatted message support, which may be useful for when I do not want to
+   * immediately output strings etc. Simple append operations should prefer to
+   * use str_append. */
+  string_t *s = str_fmt("This is a test string... %d %s\n\n", 9, str->str);
+  puts(s->str);
+
+  str_dealloc(s);
   str_dealloc(str);
 
   return 0;
