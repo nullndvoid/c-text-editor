@@ -5,69 +5,116 @@
 #include <string.h>
 
 #include <editor/string.h>
+#include <sys/types.h>
+
+int str_free_space(string_t *str) { return (str->capacity - str->len); }
 
 string_t *str_new() {
   // Allocate enough room for a string_t.
   void *s_ptr = malloc(sizeof(string_t));
   if (s_ptr == NULL) {
-    // printf("");
     perror("Error allocating space for your string_t... :(\n");
+    return NULL;
   }
 
-  string_t s = {.len = sizeof(char) * 8, .str = NULL};
+  string_t s = {.len = 0, .str = NULL, .capacity = 0};
   s_ptr = memcpy(s_ptr, &s, sizeof(string_t));
 
   return (string_t *)s_ptr;
 }
 
+/* We copied the original string to ensure that the original string is not
+ * mutated if I were to say `str->str[0] = '\0'` for example.*/
 string_t *str_new_from_str(const char *original) {
   string_t *str = str_new();
-  if (str == NULL) {
-    perror("bleh string was NULL");
-  }
+  if (str == NULL)
+    return NULL;
 
-  size_t original_len = strlen(original);
-  void *str_ptr = malloc(original_len);
-  if (str_ptr == NULL) {
-    perror("Could not allocate memory for your string... :(");
-  }
+  size_t len = strlen(original);
+  void *buf = calloc(len + 1, sizeof(char));
 
-  str->str = str_ptr;
-  str->len = original_len;
+  if (buf == NULL)
+    return NULL;
 
-  strcpy(str->str, original);
+  str->str = (char *)buf;
 
-  return (string_t *)str;
+  strncpy(str->str, original, len);
+
+  str->len = len;
+  str->capacity = len + 1;
+
+  return str;
 }
 
-void str_append(string_t *str, const char *appended) {
-  if (str == NULL) {
-    // Not my problem.
-    fprintf(stderr, "error: string_t is null!\n");
-    return;
+int str_append(string_t *str, const char *appended) {
+  if (str == NULL)
+    return -1;
+
+  if (str->str == NULL) {
+    string_t *str = str_new_from_str(appended);
+
+    if (str == NULL)
+      return -1;
+
+    return str->len;
   }
 
-  size_t appended_len = strlen(appended);
-  size_t capacity_increase = appended_len;
+  size_t appended_str_len = strlen(appended);
+  size_t free_space = str_free_space(str);
 
-  void *tmp = realloc(str->str, capacity_increase + str->len);
-  if (tmp == NULL) {
-    perror("realloc failed :(");
+  if (free_space > appended_str_len) {
+    /* Overwrite str->str[len], which is the null terminator. We have sufficient
+     * free space. */
+    strncpy(str->str + str->len, appended, free_space - 1);
+
+    str->len = appended_str_len + str->len;
+    /* Just in case someone corrupts the C string before calling this function.
+     * (We cannot guarantee trailing spaces in the array are '\0').
+     */
+    str->str[str->len] = '\0';
+
+    return str->len;
   }
 
-  strcpy(tmp + str->len, appended);
+  /* Otherwise we allocate enough space to copy the appended string and we can
+   * overwrite the null terminator. */
+  size_t to_allocate = appended_str_len - free_space;
 
-  str->str = tmp;
-  str->len = appended_len + str->len;
+  void *buf = reallocarray(str->str, to_allocate + str->capacity, sizeof(char));
+  if (buf == NULL)
+    return -1;
 
-  str->str[str->len] = '\0';
+  str->str = (char *)buf;
+
+  strcpy(str->str + str->len, appended);
+
+  str->len = appended_str_len + str->len;
+  str->capacity = str->capacity + to_allocate;
+
+  return str->len;
+}
+
+string_t *str_new_with_capacity(uint64_t capacity) {
+  string_t *str = str_new();
+  if (str == NULL)
+    return NULL;
+
+  void *str_buf = calloc(capacity, sizeof(char));
+  if (str_buf == NULL) {
+    perror("Error: could not allocate enough space for the string.");
+    return NULL;
+  }
+
+  str->str = (char *)str_buf;
+  str->len = 0;
+  str->capacity = capacity;
+
+  return str;
 }
 
 void str_dealloc(string_t *str) {
   free(str->str);
   free(str);
-
-  str = NULL;
 
   return;
 }
