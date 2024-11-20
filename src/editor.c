@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <editor/fs.h>
 #include <editor/string.h>
 #include <util/fmt.h>
 
@@ -21,6 +22,8 @@ int main(void) {
 
   str_dealloc(s);
   str_dealloc(str);
+
+  read_file_to_eof("const char *filename");
 
   return 0;
 }
