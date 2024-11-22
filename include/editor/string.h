@@ -53,6 +53,13 @@ string_t *str_new_with_capacity(uint64_t capacity);
 int str_append(string_t *str, const char *appended);
 
 /*
+ * A safe version of str_append for use with non null terminated user input,
+ * such as when reading from a file. This should be used when strlen would
+ * return an incorrect value.
+ */
+int str_append_n(string_t *str, const char *appended, int len);
+
+/*
  * Deallocates the string to free up some heap memory. Frees the allocated
  * structure as well as the `char*` buffer inside of it, setting `str`'s pointer
  * to NULL.
@@ -60,5 +67,16 @@ int str_append(string_t *str, const char *appended);
  * To avoid use after free bugs, check your `string_t` is valid i.e. not NULL.
  */
 void str_dealloc(string_t *str);
+
+/*
+ * Pre allocates an extra `extend` number of bytes. Returns -1 on errors,
+ * otherwise the new capacity is returned.
+ */
+int str_extend(string_t *str, uint64_t extend);
+
+/* Clears the string, resetting the length and capacity and freeing previously
+ * allocated memory. This method is safe to use with `str_dealloc` because it
+ * checks the pointers passed into it are not null. */
+void str_clear(string_t *str);
 
 #endif

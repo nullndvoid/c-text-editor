@@ -17,13 +17,18 @@ int main(void) {
   /* Formatted message support, which may be useful for when I do not want to
    * immediately output strings etc. Simple append operations should prefer to
    * use str_append. */
-  string_t *s = str_fmt("This is a test string... %d %s\n\n", 9, str->str);
+  string_t *s = str_fmt("This is a test string... %d %s\n", 9, str->str);
   puts(s->str);
 
   str_dealloc(s);
   str_dealloc(str);
 
-  read_file_to_eof("const char *filename");
+  string_t *fc = read_file_to_eof("./build/build.ninja");
+  if (fc == NULL) {
+    puts("Something went wrong");
+  }
+
+  puts(fc->str);
 
   return 0;
 }
