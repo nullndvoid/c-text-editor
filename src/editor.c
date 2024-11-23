@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,26 @@ int main(void) {
 
   str_dealloc(&str);
   str_dealloc(s);
+
+  char path_buf[PATH_MAX];
+
+  printf("Enter a path to a file: ");
+
+  char *path = fgets(path_buf, PATH_MAX, stdin);
+  for (unsigned int i = 0; i < sizeof(path_buf); i++) {
+    if (path[i] != '\n') {
+      continue;
+    }
+
+    path[i] = '\0';
+    break;
+  }
+
+  const string_t *contents = read_file_to_eof(path);
+  if (contents == NULL)
+    exit(1);
+
+  puts(contents->str);
 
   return 0;
 }

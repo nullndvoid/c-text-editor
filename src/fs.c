@@ -9,7 +9,7 @@
 
 /* 4 KB block size as standard for IO operations. I will use the maximum of
  * this and whatever the filesystem recommends upon calling fstat. */
-#define IO_BUFSIZE 4096
+#define IO_BUFSIZE 1024 * 128
 
 /* Gets the recommended block size for IO (in bytes) from the filesystem or
  * return a default. */
@@ -27,24 +27,22 @@ void fread_error_handler(const char *filename, FILE *fp) {
     return;
   }
 
-  // TODO: This should probably not immediately exit in the future.
   if (ferror(fp) != 0) {
     char *error = strerror(errno);
 
-    string_t const *output =
-        str_fmt("Error reading first chunk from file at `%s`. Why: %s.\n",
-                filename, error);
+    string_t const *output = str_fmt(
+        "Error reading chunk from file at `%s`. Why: %s.\n", filename, error);
 
     if (output != NULL)
       puts(output->str);
 
-    exit(1);
+    perror("Error reading chunk from file. Why");
   }
 }
 
 string_t *read_file_to_eof(const char *filename) {
-  struct stat s = {};
-  int res = 0;
+  if (filename == NULL)
+    return NULL;
 
   FILE *fp = fopen(filename, "r");
   if (fp == NULL) {
@@ -58,6 +56,9 @@ string_t *read_file_to_eof(const char *filename) {
     exit(1);
   }
 
+  int res = 0;
+  struct stat s = {};
+
   res = fstat(fileno(fp), &s);
   if (res == -1) {
     perror("error getting file info.");
@@ -69,8 +70,29 @@ string_t *read_file_to_eof(const char *filename) {
   long file_size = s.st_size;
   int n_blocks = (int)(file_size / block_size);
   int remainder = ((file_size % block_size) == 0) ? 0 : 1;
+  long n_read = -1;
 
-  for (int i = 1; i <= n_blocks; i++) {
+  string_t block_string = {};
+  str_new(&block_string);
+
+  void *blocks_buf = malloc(sizeof(string_t));
+  if (blocks_buf == NULL)
+    return NULL;
+
+  memcpy(blocks_buf, &block_string, sizeof(string_t));
+
+  /* Handy cast to refer to the block string without needing to spam & operator.
+   */
+  string_t *blocks = (string_t *)blocks_buf;
+
+  for (int i = 1; i <= n_blocks + remainder; i++) {
+    char buf[block_size + 1];
+    n_read = fread(buf, sizeof(char), block_size, fp);
+    if (n_read != block_size)
+      fread_error_handler(filename, fp);
+
+    buf[n_read] = '\0';
+    str_append(blocks, buf);
   }
 
   if (fclose(fp) != 0) {
@@ -84,5 +106,5 @@ string_t *read_file_to_eof(const char *filename) {
     exit(1);
   }
 
-  return NULL;
+  return blocks;
 }

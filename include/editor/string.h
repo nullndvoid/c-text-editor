@@ -35,7 +35,8 @@ int str_new_from_str(string_t *str, const char *original);
 int str_new_with_len(string_t *str, uint64_t len);
 
 /*
- * Appends a string `appended` to the end of the string.
+ * Appends a string `appended` to the end of the string. This MUST be
+ * null-terminated.
  *
  * Returns -1 if an error occurred, else the new length of the string.
  *
