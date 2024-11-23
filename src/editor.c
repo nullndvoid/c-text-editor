@@ -1,13 +1,13 @@
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include <editor/fs.h>
+#include <editor/piece_table.h>
 #include <editor/string.h>
 #include <util/fmt.h>
 
-int main(void) {
+int main(int argc, char **argv) {
   int ret;
   string_t str = {};
   ret = str_new_from_str(&str, "Hello, world!");
@@ -24,27 +24,43 @@ int main(void) {
   puts(s->str);
 
   str_dealloc(&str);
-  str_dealloc(s);
+  str_dealloc_heap(s);
 
-  char path_buf[PATH_MAX];
-
-  printf("Enter a path to a file: ");
-
-  char *path = fgets(path_buf, PATH_MAX, stdin);
-  for (unsigned int i = 0; i < sizeof(path_buf); i++) {
-    if (path[i] != '\n') {
-      continue;
-    }
-
-    path[i] = '\0';
-    break;
+  if (argc == 1) {
+    puts("Please provide a file to open!");
+    exit(1);
   }
 
-  const string_t *contents = read_file_to_eof(path);
+  string_t *contents = read_file_to_eof(argv[1]);
   if (contents == NULL)
     exit(1);
 
-  puts(contents->str);
+  string_t realpath_str = {};
+  ret = str_new_with_len(&realpath_str, PATH_MAX);
+  if (ret != 0)
+    exit(1);
+
+  char *path = realpath(argv[1], realpath_str.str);
+
+  s = str_fmt("Read file at `%s`. Size was %dMB", path,
+              contents->len / (1024 * 1024));
+  str_dealloc(&realpath_str);
+
+  puts(s->str);
+  str_dealloc_heap(s);
+
+  pt_status_t pt_status;
+  pt_buffers_t bufs = {};
+
+  pt_status = ptb_init(&bufs, contents);
+  if (pt_status != SUCCESS)
+    exit(1);
+
+  str_dealloc_heap(contents);
+
+  pt_status = ptb_deinit(&bufs);
+  if (pt_status != SUCCESS)
+    exit(1);
 
   return 0;
 }
