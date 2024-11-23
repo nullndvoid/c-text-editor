@@ -27,10 +27,10 @@ int str_new_with_len(string_t *str, uint64_t len) {
   if (str_new(str) != 0)
     return -1;
 
+  void *buf = calloc(len + 1, sizeof(char));
+
   str->len = len;
   str->capacity = len + 1;
-
-  void *buf = calloc(str->capacity, sizeof(char));
 
   if (buf == NULL) {
     char *err = strerror(errno);
@@ -66,12 +66,24 @@ int str_new_from_str(string_t *str, const char *original) {
   return 0;
 }
 
-void str_dealloc(string_t *str) {
+void *str_dealloc(string_t *str) {
   if (str == NULL)
-    return;
+    return NULL;
 
   free(str->str);
   str->str = NULL;
+
+  return NULL;
+}
+
+void *str_dealloc_heap(string_t *str) {
+  if (str == NULL)
+    return NULL;
+
+  str_dealloc(str);
+  free(str);
+
+  return NULL;
 }
 
 uint64_t str_append(string_t *str, const char *appended) {
@@ -94,6 +106,8 @@ uint64_t str_append(string_t *str, const char *appended) {
     // Overwrite the null terminator of the original string. Remember len =
     // capacity - 1 which happens to be the last index of the old string.
     strncpy(&str->str[str->len], appended, appended_len);
+
+    str->str[str->len] = '\0';
     str->len += appended_len;
   }
 
@@ -103,6 +117,7 @@ uint64_t str_append(string_t *str, const char *appended) {
 
   strncpy(&str->str[str->len], appended, appended_len);
   str->len += appended_len;
+  str->str[str->len] = '\0';
 
   return str->len;
 }

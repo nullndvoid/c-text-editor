@@ -21,22 +21,42 @@ long get_block_size(const struct stat *s) {
   return block_size;
 }
 
+void file_close(const char *filename, FILE *fp) {
+  if (fclose(fp) != 0) {
+    char *error = strerror(errno);
+    string_t const *output =
+        str_fmt("Error opening file at `%s`. Why: %s.\n", filename, error);
+
+    if (output != NULL)
+      puts(output->str);
+
+    exit(1);
+  }
+}
+
 /* Called when fread returns less bytes read than expected. */
-void fread_error_handler(const char *filename, FILE *fp) {
+void fread_error_handler(const char *filename, FILE *fp, string_t *blocks) {
   if (feof(fp) != 1) {
     return;
   }
 
   if (ferror(fp) != 0) {
+    file_close(filename, fp);
+    str_dealloc_heap(blocks);
+
     char *error = strerror(errno);
 
-    string_t const *output = str_fmt(
+    string_t *output = str_fmt(
         "Error reading chunk from file at `%s`. Why: %s.\n", filename, error);
 
-    if (output != NULL)
+    if (output != NULL) {
       puts(output->str);
+      str_dealloc_heap(output);
+      exit(1);
+    }
 
     perror("Error reading chunk from file. Why");
+    exit(1);
   }
 }
 
@@ -61,7 +81,9 @@ string_t *read_file_to_eof(const char *filename) {
 
   res = fstat(fileno(fp), &s);
   if (res == -1) {
-    perror("error getting file info.");
+    perror("Error getting file info.");
+    file_close(filename, fp);
+    return NULL;
   }
 
   /* File size in bytes / block size = nblocks. Last block won't likely be full.
@@ -76,8 +98,10 @@ string_t *read_file_to_eof(const char *filename) {
   str_new(&block_string);
 
   void *blocks_buf = malloc(sizeof(string_t));
-  if (blocks_buf == NULL)
+  if (blocks_buf == NULL) {
+    file_close(filename, fp);
     return NULL;
+  }
 
   memcpy(blocks_buf, &block_string, sizeof(string_t));
 
@@ -88,23 +112,16 @@ string_t *read_file_to_eof(const char *filename) {
   for (int i = 1; i <= n_blocks + remainder; i++) {
     char buf[block_size + 1];
     n_read = fread(buf, sizeof(char), block_size, fp);
-    if (n_read != block_size)
-      fread_error_handler(filename, fp);
+    if (n_read != block_size) {
+      fread_error_handler(filename, fp, blocks);
+      break;
+    }
 
     buf[n_read] = '\0';
     str_append(blocks, buf);
   }
 
-  if (fclose(fp) != 0) {
-    char *error = strerror(errno);
-    string_t const *output =
-        str_fmt("Error opening file at `%s`. Why: %s.\n", filename, error);
-
-    if (output != NULL)
-      puts(output->str);
-
-    exit(1);
-  }
+  file_close(filename, fp);
 
   return blocks;
 }
