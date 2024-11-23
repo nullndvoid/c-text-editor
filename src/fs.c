@@ -13,7 +13,7 @@
 
 /* Gets the recommended block size for IO (in bytes) from the filesystem or
  * return a default. */
-long get_block_size(struct stat *s) {
+long get_block_size(const struct stat *s) {
   if (s == NULL)
     return IO_BUFSIZE;
 
@@ -31,7 +31,7 @@ void fread_error_handler(const char *filename, FILE *fp) {
   if (ferror(fp) != 0) {
     char *error = strerror(errno);
 
-    string_t *output =
+    string_t const *output =
         str_fmt("Error reading first chunk from file at `%s`. Why: %s.\n",
                 filename, error);
 
@@ -49,7 +49,7 @@ string_t *read_file_to_eof(const char *filename) {
   FILE *fp = fopen(filename, "r");
   if (fp == NULL) {
     char *error = strerror(errno);
-    string_t *output =
+    string_t const *output =
         str_fmt("Error opening file at `%s`. Why: %s.\n", filename, error);
 
     if (output != NULL)
@@ -67,57 +67,22 @@ string_t *read_file_to_eof(const char *filename) {
    */
   long block_size = get_block_size(&s);
   long file_size = s.st_size;
-  int n_blocks = file_size / block_size;
+  int n_blocks = (int)(file_size / block_size);
   int remainder = ((file_size % block_size) == 0) ? 0 : 1;
 
-  string_t *blocks = str_new_with_capacity(block_size + 1);
-  if (blocks == NULL) {
-    return NULL;
+  for (int i = 1; i <= n_blocks; i++) {
   }
 
-  string_t *buf = str_new_with_capacity(block_size + 1);
-  if (buf == NULL) {
-    return NULL;
-  }
+  if (fclose(fp) != 0) {
+    char *error = strerror(errno);
+    string_t const *output =
+        str_fmt("Error opening file at `%s`. Why: %s.\n", filename, error);
 
-  int n_read = -1;
-  int n_appended = -1;
+    if (output != NULL)
+      puts(output->str);
 
-  n_read = fread(buf->str, sizeof(char), block_size, fp);
-  if (n_read != block_size)
-    fread_error_handler(filename, fp);
-  buf->len += n_read;
-
-  n_appended = str_append(blocks, buf->str);
-  if (n_appended == -1) {
     exit(1);
   }
 
-  printf("%d, %ld, %ld, %d, %ld\n", n_read, buf->len, blocks->len, n_appended,
-         buf->capacity);
-  str_clear(buf);
-  printf("%ld, %ld\n", buf->len, blocks->len);
-
-  for (int i = 1; i <= n_blocks + remainder; i++) {
-    str_extend(buf, block_size);
-
-    printf("Reading block (%d/%d)\n", i + 1, n_blocks + 1);
-
-    n_read = fread(buf->str, sizeof(char), block_size, fp);
-    if (n_read != block_size)
-      fread_error_handler(filename, fp);
-    buf->len += n_read;
-
-    n_appended = str_append(blocks, buf->str);
-    if (n_appended == -1) {
-      exit(1);
-    }
-
-    printf("%d, %ld, %ld, %d, %ld\n", n_read, buf->len, blocks->len, n_appended,
-           buf->capacity);
-
-    str_clear(buf);
-  }
-
-  return blocks;
+  return NULL;
 }
