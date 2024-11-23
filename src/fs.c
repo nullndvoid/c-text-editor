@@ -114,7 +114,6 @@ string_t *read_file_to_eof(const char *filename) {
     n_read = fread(buf, sizeof(char), block_size, fp);
     if (n_read != block_size) {
       fread_error_handler(filename, fp, blocks);
-      break;
     }
 
     buf[n_read] = '\0';
