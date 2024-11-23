@@ -4,7 +4,7 @@ This text editor is being written for CSPP Coursework.
 
 ## How to compile
 
-Check [build dependencies](#build-dependencies) before running this command. It will work without Ninja and Bear, provided CMake and make are installed on your system, as well as a suitable compiler.
+Check [build dependencies](#build-dependencies) before running this command. It will work without Ninja, provided CMake and make are installed on your system, as well as a suitable compiler.
 
 ```sh
 ./build
@@ -25,10 +25,9 @@ Check [build dependencies](#build-dependencies) before running this command. It 
 
 ## Build Dependencies
 
-* Any modern C compiler
+* Any modern C compiler (I personally use clang)
 * Ninja
 * CMake
-* Bear (used for compile-commands.json for clangd, making the LSP more responsive)
 
 ## Helpful Dependencies
 
