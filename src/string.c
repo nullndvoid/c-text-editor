@@ -63,8 +63,6 @@ int str_new_from_str(string_t *str, const char *original) {
   strncpy(str->str, original, str_len);
   str->str[str->len] = '\0';
 
-  printf("%ld\n", sizeof(str->str));
-
   return 0;
 }
 

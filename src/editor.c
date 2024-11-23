@@ -15,12 +15,11 @@ int main(void) {
 
   str_append(&str, " Also hello to C.");
 
-  printf("%lu, %s\n", strlen(str.str), str.str);
-
   /* Formatted message support, which may be useful for when I do not want to
    * immediately output strings etc. Simple append operations should prefer to
    * use str_append. */
-  string_t *s = str_fmt("This is a test string... %d \"%s\"\n", 9, str.str);
+  string_t *s =
+      str_fmt("This is a string of len %d: \"%s\"\n", str.len, str.str);
   puts(s->str);
 
   str_dealloc(&str);
