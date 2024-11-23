@@ -17,30 +17,22 @@ typedef struct string {
 } string_t;
 
 /*
- * Creates a new empty `string_t`. Caller is responsible for deallocating the
- * `string_t` by calling `str_dealloc`.
- *
- * Returns `NULL` if we failed to allocate enough space for the string struct.
+ * Creates a new empty `string_t`. Returns 0 if no error ocurred, otherwise -1.
+ * Errors should only be returned if the pointer was invalid.
  */
-string_t *str_new();
+int str_new(string_t *str);
 
 /*
- * Creates a new `string_t` with initial contents from `original`. Caller is
- * responsible for deallocating the `string_t` by calling `str_dealloc`.
- *
- * Returns `NULL` if we failed to allocate enough space for the string struct or
- * the copy of the original string.
+ * Creates a new `string_t` with initial contents from `original`.
+ * Returns 0 if no error ocurred, otherwise -1.
  */
-string_t *str_new_from_str(const char *original);
+int str_new_from_str(string_t *str, const char *original);
 
 /*
- * To allocate space for a string of capacity `capacity`. Caller is responsible
- * for deallocating the `string_t` by calling `str_dealloc`.
- *
- * Returns `NULL` if we failed to allocate enough space for the string `struct`
- * or the char* `str`.
+ * To allocate space for a string of length 'len', excluding the NULL
+ * terminator. Returns 0 if no error ocurred, otherwise -1.
  */
-string_t *str_new_with_capacity(uint64_t capacity);
+int str_new_with_len(string_t *str, uint64_t len);
 
 /*
  * Appends a string `appended` to the end of the string.
@@ -50,15 +42,32 @@ string_t *str_new_with_capacity(uint64_t capacity);
  * Prefer to use `str_fmt` from `<util/fmt.h>` for string formatting operations,
  * unless you are printing to the terminal, then just use printf as normal.
  */
-int str_append(string_t *str, const char *appended);
+uint64_t str_append(string_t *str, const char *appended);
+
+/*
+ * A safe version of str_append for use with non null terminated user input,
+ * such as when reading from a file. This should be used when strlen would
+ * return an incorrect value.
+ */
+uint64_t str_append_n(string_t *str, const char *appended, uint64_t len);
 
 /*
  * Deallocates the string to free up some heap memory. Frees the allocated
- * structure as well as the `char*` buffer inside of it, setting `str`'s pointer
- * to NULL.
+ * char buffer, setting the internal `str` pointer to NULL.
  *
- * To avoid use after free bugs, check your `string_t` is valid i.e. not NULL.
+ * To avoid use after free bugs, check your char buffer is valid i.e. not NULL.
  */
 void str_dealloc(string_t *str);
+
+/*
+ * Pre allocates an extra `extend` number of bytes. Returns 0 on errors,
+ * otherwise the new capacity is returned.
+ */
+uint64_t str_extend(string_t *str, uint64_t extend);
+
+/* Clears the string, resetting the length and capacity and freeing previously
+ * allocated memory. This method is safe to use with `str_dealloc` because it
+ * checks the pointers passed into it are not null. */
+void str_clear(string_t *str);
 
 #endif
