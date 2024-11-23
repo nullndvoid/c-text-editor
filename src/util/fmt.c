@@ -15,34 +15,27 @@ string_t *str_fmt(const char *fmt, ...) {
   if (output_len == -1)
     return NULL;
 
-  void *buf = malloc(sizeof(string_t));
-  if (buf == NULL)
+  string_t *str = (string_t *)malloc(sizeof(string_t));
+  if (str == NULL)
     return NULL;
 
-  string_t str = {};
-
-  int ret = str_new_with_len(&str, output_len);
-  if (ret != 0)
-    return NULL;
-
-  memcpy(buf, &str, sizeof(string_t));
-
-  /* The initialised version which was copied into `str` then `buf`. */
-  string_t *s = (string_t *)buf;
-
-  va_start(ap, fmt);
-  ret = vsnprintf(s->str, output_len + 1, fmt, ap);
-  va_end(ap);
-
-  s->len = output_len;
-  s->capacity = output_len + 1;
-
-  if (ret < 0) {
-    free(s->str);
-    free(s);
-
+  int ret = str_new_with_len(str, output_len);
+  if (ret != 0) {
+    str_dealloc_heap(str);
     return NULL;
   }
 
-  return s;
+  va_start(ap, fmt);
+  ret = vsnprintf(str->str, output_len + 1, fmt, ap);
+  va_end(ap);
+
+  str->len = output_len;
+  str->capacity = output_len + 1;
+
+  if (ret < 0) {
+    str_dealloc_heap(str);
+    return NULL;
+  }
+
+  return str;
 }

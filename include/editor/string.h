@@ -56,9 +56,19 @@ uint64_t str_append_n(string_t *str, const char *appended, uint64_t len);
  * Deallocates the string to free up some heap memory. Frees the allocated
  * char buffer, setting the internal `str` pointer to NULL.
  *
- * To avoid use after free bugs, check your char buffer is valid i.e. not NULL.
+ * To avoid use after free bugs, this function returns NULL and you're
+ * encouraged to assign the original pointer to this return value to ensure you
+ * did not accidentally use after free.
+ *
+ * This would throw a warning for an unused variable.
  */
-void str_dealloc(string_t *str);
+void *str_dealloc(string_t *str);
+
+/* Equivalent to str_dealloc but this assumes the string was heap allocated.
+ * Returns a void* of NULL to make it clear whether a string was used after
+ * being freed.
+ */
+void *str_dealloc_heap(string_t *str);
 
 /*
  * Pre allocates an extra `extend` number of bytes. Returns 0 on errors,
