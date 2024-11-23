@@ -10,6 +10,6 @@ set(CMAKE_C_COMPILER clang)
 
 project(editor VERSION 0.1.0 LANGUAGES C)
 
-add_executable(editor src/editor.c src/string.c src/util/fmt.c)
+add_executable(editor src/editor.c src/string.c src/fs.c src/util/fmt.c)
 
 target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include)
