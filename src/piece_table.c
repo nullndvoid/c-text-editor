@@ -4,7 +4,7 @@
 #include <editor/piece_table.h>
 #include <string.h>
 
-pt_status_t ptb_init(pt_buffers_t *bufs, const string_t *original) {
+error_t ptb_init(pt_buffers_t *bufs, const string_t *original) {
   if (bufs == NULL || original == NULL) {
     return NULL_BUFFER;
   }
@@ -26,7 +26,7 @@ pt_status_t ptb_init(pt_buffers_t *bufs, const string_t *original) {
   return SUCCESS;
 }
 
-pt_status_t ptb_deinit(pt_buffers_t *bufs) {
+error_t ptb_deinit(pt_buffers_t *bufs) {
   if (bufs == NULL)
     return SUCCESS;
 

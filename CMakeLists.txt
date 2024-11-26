@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.5.0)
+cmake_minimum_required(VERSION 3.10.0)
 
 set(C_STANDARD 17)
 set(C_STANDARD_REQUIRED true)
@@ -10,7 +10,9 @@ set(CMAKE_C_COMPILER clang)
 
 project(editor VERSION 0.1.0 LANGUAGES C)
 
-add_executable(editor src/editor.c src/string.c src/fs.c src/piece_table.c src/util/fmt.c)
+find_package(Curses REQUIRED)
+
+add_executable(editor src/editor.c src/string.c src/fs.c src/piece_table.c src/util/fmt.c src/util/vec.c)
 
 # Use as required:
 # if(CMAKE_BUILD_TYPE MATCHES "Debug")
@@ -23,4 +25,5 @@ add_executable(editor src/editor.c src/string.c src/fs.c src/piece_table.c src/u
 #   )
 # endif()
 
-target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include)
+target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include ${CURSES_INCLUDE_DIR})
+target_link_libraries(editor ${CURSES_LIBRARIES})

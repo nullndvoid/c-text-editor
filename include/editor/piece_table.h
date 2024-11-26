@@ -12,6 +12,7 @@
 #define _EDITOR_PT_H
 
 #include <editor/string.h>
+#include <stdint.h>
 
 typedef struct piece_table_buffers {
   /* The original contents of the file. */
@@ -30,6 +31,9 @@ typedef struct piece_table_row {
   pt_filetype_t file_type;
   uint64_t start_index;
   uint64_t length;
+  /* Keeps track of line starts so we can render line numbers etc. We can
+   * calculate these once and update as required. */
+  uint64_t *line_starts;
 } pt_row_t;
 
 typedef struct piece_table {
@@ -48,15 +52,15 @@ typedef enum pt_errors {
   MEMORY_ALLOCATION_FAILED = 1,
   /* Happens when a string buffer is unexpectedly a NULL pointer. */
   NULL_BUFFER = 2
-} pt_status_t;
+} error_t;
 
 /* Initialises the original/read-only buffer and append buffer. Returns NULL on
  * errors. */
-pt_status_t ptb_init(pt_buffers_t *bufs, const string_t *original);
+error_t ptb_init(pt_buffers_t *bufs, const string_t *original);
 
 /* Frees the append only buffer but not the original buffer as the caller
  * retains ownership. */
-pt_status_t ptb_deinit(pt_buffers_t *bufs);
+error_t ptb_deinit(pt_buffers_t *bufs);
 
 /* Appends to the 'append' file. Should be called when edits are made. */
 void ptb_append(pt_buffers_t *ptb, const string_t *append);

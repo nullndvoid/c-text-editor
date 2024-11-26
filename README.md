@@ -28,6 +28,7 @@ Check [build dependencies](#build-dependencies) before running this command. It 
 * Any modern C compiler (I personally use clang)
 * Ninja
 * CMake
+* ncurses
 
 ## Helpful Dependencies
 
