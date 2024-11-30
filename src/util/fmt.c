@@ -2,38 +2,42 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include <util/fmt.h>
 
 string_t *str_fmt(const char *fmt, ...) {
-  va_list ap;
+  va_list var_args;
   int output_len = 0;
 
-  va_start(ap, fmt);
-  output_len = vsnprintf(NULL, 0, fmt, ap);
-  va_end(ap);
+  va_start(var_args, fmt);
+  output_len = vsnprintf(NULL, 0, fmt, var_args);
+  va_end(var_args);
 
-  if (output_len == -1)
-    return NULL;
-
-  string_t *str = (string_t *)malloc(sizeof(string_t));
-  if (str == NULL)
-    return NULL;
-
-  int ret = str_new_with_len(str, output_len);
-  if (ret != 0) {
-    str_dealloc_heap(str);
+  if (output_len == -1) {
     return NULL;
   }
 
-  va_start(ap, fmt);
-  ret = vsnprintf(str->str, output_len + 1, fmt, ap);
-  va_end(ap);
+  string_t *str = (string_t *)malloc(sizeof(string_t));
+  if (str == NULL) {
+    return NULL;
+  }
+
+  int ret = str_new_with_len(str, output_len);
+  if (ret != 0) {
+    str_dealloc(str);
+    return NULL;
+  }
+
+  va_start(var_args, fmt);
+  ret = vsnprintf(str->str, output_len + 1, fmt, var_args);
+  va_end(var_args);
 
   str->len = output_len;
   str->capacity = output_len + 1;
+  str->heap_allocated = true;
 
   if (ret < 0) {
-    str_dealloc_heap(str);
+    str_dealloc(str);
     return NULL;
   }
 

@@ -1,1 +1,1 @@
-Checks: '*, -bugprone-sizeof-expression'
+Checks: 'performance-*, readability-*, -bugprone-sizeof-expression, -llvmlibc-restrict-system-libc-headers, -cppcoreguidelines-*, -altera-*'

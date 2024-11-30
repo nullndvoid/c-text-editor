@@ -12,18 +12,18 @@ project(editor VERSION 0.1.0 LANGUAGES C)
 
 find_package(Curses REQUIRED)
 
-add_executable(editor src/editor.c src/string.c src/fs.c src/piece_table.c src/util/fmt.c src/util/vec.c)
+add_executable(editor src/editor.c src/string.c src/fs.c src/util/fmt.c src/util/misc.c)
 
 # Use as required:
-# if(CMAKE_BUILD_TYPE MATCHES "Debug")
-#   set(
-#     CMAKE_C_FLAGS
-#     "${CMAKE_C_FLAGS} -Werror -fsanitize=undefined -fsanitize=address"
-#   )
-#   target_link_options(editor
-#     BEFORE PUBLIC -fsanitize=undefined PUBLIC -fsanitize=address -fsanitize-memory-track-origins=1 -fno-omit-frame-pointer
-#   )
-# endif()
+if(USE_ASAN)
+  set(
+    CMAKE_C_FLAGS
+    "${CMAKE_C_FLAGS} -Werror -fsanitize=undefined -fsanitize=address"
+  )
+  target_link_options(editor
+    BEFORE PUBLIC -fsanitize=undefined PUBLIC -fsanitize=address -fsanitize-memory-track-origins=1 -fno-omit-frame-pointer
+  )
+endif()
 
 target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include ${CURSES_INCLUDE_DIR})
 target_link_libraries(editor ${CURSES_LIBRARIES})

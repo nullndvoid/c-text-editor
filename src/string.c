@@ -4,9 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
 
 #include <editor/string.h>
+#include <util/error.h>
 #include <util/fmt.h>
 
 uint64_t str_free_space(const string_t *str) {
@@ -14,8 +14,9 @@ uint64_t str_free_space(const string_t *str) {
 }
 
 int str_new(string_t *str) {
-  if (str == NULL)
+  if (str == NULL) {
     return -1;
+  }
 
   string_t tmp = {.len = 0, .str = NULL, .capacity = 0};
   *str = tmp;
@@ -24,8 +25,9 @@ int str_new(string_t *str) {
 }
 
 int str_new_with_len(string_t *str, uint64_t len) {
-  if (str_new(str) != 0)
+  if (str_new(str) != 0) {
     return -1;
+  }
 
   void *buf = calloc(len + 1, sizeof(char));
 
@@ -57,8 +59,9 @@ int str_new_from_str(string_t *str, const char *original) {
   uint64_t str_len = strlen(original);
   int new_len = str_new_with_len(str, str_len);
 
-  if (new_len != 0)
+  if (new_len != 0) {
     return -1;
+  }
 
   strncpy(str->str, original, str_len);
   str->str[str->len] = '\0';
@@ -67,28 +70,24 @@ int str_new_from_str(string_t *str, const char *original) {
 }
 
 void *str_dealloc(string_t *str) {
-  if (str == NULL)
+  if (str == NULL || str->str == NULL) {
     return NULL;
+  }
 
   free(str->str);
   str->str = NULL;
 
-  return NULL;
-}
-
-void *str_dealloc_heap(string_t *str) {
-  if (str == NULL)
-    return NULL;
-
-  str_dealloc(str);
-  free(str);
+  if (str->heap_allocated) {
+    free(str);
+  }
 
   return NULL;
 }
 
 uint64_t str_append(string_t *str, const char *appended) {
-  if (str == NULL)
+  if (str == NULL) {
     return -1;
+  }
 
   uint64_t appended_len = strlen(appended);
   uint64_t free_space = str_free_space(str);
@@ -123,11 +122,13 @@ uint64_t str_append(string_t *str, const char *appended) {
 }
 
 uint64_t str_extend(string_t *str, uint64_t extend) {
-  if (extend == 0)
+  if (extend == 0) {
     return 0;
+  }
 
-  if (str == NULL)
+  if (str == NULL) {
     return 0;
+  }
 
   if (str->str == NULL) {
     if (str_new_with_len(str, extend - 1) != 0) {
@@ -138,11 +139,192 @@ uint64_t str_extend(string_t *str, uint64_t extend) {
   }
 
   void *buf = reallocarray(str->str, str->capacity + extend, sizeof(char));
-  if (buf == NULL)
+  if (buf == NULL) {
     return -1;
+  }
 
   str->str = (char *)buf;
   str->capacity += extend;
 
   return str->capacity;
+}
+
+string_t *str_substr(const string_t *str, uint64_t start, uint64_t end) {
+  if (str == NULL || str->str == NULL || start > end || end > str->len - 1) {
+    return NULL;
+  }
+
+  string_t *substr = (string_t *)malloc(sizeof(string_t));
+
+  if (substr == NULL) {
+    return NULL;
+  }
+
+  size_t len = (start == end) ? 1 : end - start;
+
+  if (str_new_with_len(substr, len) != 0) {
+    str_dealloc(substr);
+
+    return NULL;
+  }
+
+  strncpy(substr->str, &str->str[start], len);
+  substr->str[substr->len] = '\0';
+  substr->capacity = len + 1;
+  substr->len = len;
+  substr->heap_allocated = true;
+
+  return substr;
+}
+
+status_t str_add_to_list(string_list_t *out, string_t *str) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  if (out->strings == NULL) {
+    out->strings = (string_t **)malloc(sizeof(string_t *));
+    if (out->strings == NULL) {
+      return MEMORY_ALLOCATION_FAILED;
+    }
+  }
+
+  if (out->len > 0) {
+    string_t **list = (string_t **)reallocarray(out->strings, out->len + 1,
+                                                sizeof(string_t *));
+
+    if (list == NULL) {
+      return MEMORY_ALLOCATION_FAILED;
+    }
+
+    out->strings = list;
+  }
+
+  out->strings[out->len] = str;
+  out->len++;
+
+  return SUCCESS;
+}
+
+status_t str_list_dealloc(string_list_t *list) {
+  for (size_t i = list->len - 1; i > 0; i--) {
+    if (list->strings[i] == NULL) {
+      continue;
+    }
+
+    str_dealloc(list->strings[i]);
+  }
+  str_dealloc(list->strings[0]);
+  free(list->strings);
+
+  return SUCCESS;
+}
+
+/* Appends a blank line to the vector for use in `str_split`, which I have
+ * refactored to reduce the complexity of the function. Returns errors if they
+ * occur. */
+status_t str_split_append_blank(string_list_t *out) {
+  if (out == NULL) {
+    return NULL_PTR;
+  }
+
+  /* I wanted to be 'correct' but this is valid for creating a blank string. */
+  string_t *blank = str_fmt("");
+
+  if (blank == NULL) {
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  if (str_add_to_list(out, blank) != SUCCESS) {
+    str_dealloc(blank);
+
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  return SUCCESS;
+}
+
+/* Appends the last substring to the vector. Returns errors if they occur. For
+ * use in `str_split`, which I have refactored to reduce the complexity of the
+ * function. */
+status_t str_split_append_last_substring(const string_t *str,
+                                         size_t current_start,
+                                         string_list_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  string_t *substr = str_substr(str, current_start, str->len - 1);
+  if (substr == NULL) {
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  if (str_add_to_list(out, substr) != SUCCESS) {
+    str_dealloc(substr);
+
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  return SUCCESS;
+}
+
+/* Called on every iteration of `str_split` to ease readability. Returns errors
+ * if they occur. */
+status_t str_split_check_char(size_t *current_start, const string_t *str,
+                              size_t idx, char delimiter, string_list_t *out) {
+  if (str->str[idx] != delimiter) {
+    return SUCCESS;
+  }
+
+  /* Repeated delimiters are added as blank spaces so we don't get empty lines
+   * rendered as newlines if that makes sense. */
+  if ((*current_start != 0) && (str->str[*current_start] == delimiter)) {
+    if (str_split_append_blank(out) != SUCCESS) {
+      return MEMORY_ALLOCATION_FAILED;
+    }
+
+    *current_start += 1;
+
+    return SUCCESS;
+  }
+
+  string_t *substr = str_substr(str, *current_start, idx);
+
+  if (substr == NULL) {
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  if (str_add_to_list(out, substr) != SUCCESS) {
+    str_dealloc(substr);
+
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  *current_start = idx + 1;
+
+  return SUCCESS;
+}
+
+status_t str_split(const string_t *str, char delimiter, string_list_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  size_t current_start = 0;
+  for (size_t i = 0; i < str->len; i++) {
+    status_t status =
+        str_split_check_char(&current_start, str, i, delimiter, out);
+
+    if (status != SUCCESS) {
+      return status;
+    }
+  }
+
+  /* Add a blank line if the last character was a delimiter e.g. \nEOF. */
+  if (current_start == str->len) {
+    return str_split_append_blank(out);
+  }
+
+  /* Otherwise, append the last substring. */
+  return str_split_append_last_substring(str, current_start, out);
 }
