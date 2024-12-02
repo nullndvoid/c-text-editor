@@ -54,19 +54,15 @@ int str_new_with_len(string_t *str, uint64_t len);
  * Appends a string `appended` to the end of the string. This MUST be
  * null-terminated.
  *
- * Returns -1 if an error occurred, else the new length of the string.
+ * Returns a status code. If an error occurred, this is not `SUCCESS`.
  *
  * Prefer to use `str_fmt` from `<util/fmt.h>` for string formatting operations,
  * unless you are printing to the terminal, then just use printf as normal.
  */
-uint64_t str_append(string_t *str, const char *appended);
+status_t str_append(string_t *str, const char *appended);
 
-/*
- * A safe version of str_append for use with non null terminated user input,
- * such as when reading from a file. This should be used when strlen would
- * return an incorrect value.
- */
-uint64_t str_append_n(string_t *str, const char *appended, uint64_t len);
+/* Appends a character to the string. Returns -1 if an error occurred. */
+status_t str_append_char(string_t *str, char to_insert);
 
 /*
  * Deallocates the string to free up some heap memory. Frees the allocated
@@ -82,9 +78,8 @@ void *str_dealloc(string_t *str);
  */
 uint64_t str_extend(string_t *str, uint64_t extend);
 
-/* Clears the string, resetting the length and capacity and freeing previously
- * allocated memory. This method is safe to use with `str_dealloc` because it
- * checks the pointers passed into it are not null. */
+/* Clears the string, resetting the length but not freeing previously allocated
+ * memory. */
 void str_clear(string_t *str);
 
 /* Returns a substring of the original string between start and end (which are

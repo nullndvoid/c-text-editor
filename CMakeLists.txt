@@ -12,7 +12,7 @@ project(editor VERSION 0.1.0 LANGUAGES C)
 
 find_package(Curses REQUIRED)
 
-add_executable(editor src/editor.c src/string.c src/fs.c src/util/fmt.c src/util/misc.c)
+add_executable(editor src/editor.c src/string.c src/fs.c src/input.c src/render.c src/util/fmt.c src/util/misc.c)
 
 # Use as required:
 if(USE_ASAN)

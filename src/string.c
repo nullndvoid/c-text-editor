@@ -70,12 +70,14 @@ int str_new_from_str(string_t *str, const char *original) {
 }
 
 void *str_dealloc(string_t *str) {
-  if (str == NULL || str->str == NULL) {
+  if (str == NULL) {
     return NULL;
   }
 
-  free(str->str);
-  str->str = NULL;
+  if (str->str != NULL) {
+    free(str->str);
+    str->str = NULL;
+  }
 
   if (str->heap_allocated) {
     free(str);
@@ -84,9 +86,21 @@ void *str_dealloc(string_t *str) {
   return NULL;
 }
 
-uint64_t str_append(string_t *str, const char *appended) {
+void str_clear(string_t *str) {
+  if (str == NULL || str->str == NULL) {
+    return;
+  }
+
+  memset(str->str, 0, str->len);
+  free(str->str);
+  str->str = NULL;
+  str->len = 0;
+  str->capacity = 0;
+}
+
+status_t str_append(string_t *str, const char *appended) {
   if (str == NULL) {
-    return -1;
+    return NULL_PTR;
   }
 
   uint64_t appended_len = strlen(appended);
@@ -95,10 +109,10 @@ uint64_t str_append(string_t *str, const char *appended) {
 
   if (str->str == NULL) {
     if (str_new_from_str(str, appended) != 0) {
-      return -1;
+      return MEMORY_ALLOCATION_FAILED;
     }
 
-    return str->len;
+    return SUCCESS;
   }
 
   if (to_allocate == 0) {
@@ -106,19 +120,19 @@ uint64_t str_append(string_t *str, const char *appended) {
     // capacity - 1 which happens to be the last index of the old string.
     strncpy(&str->str[str->len], appended, appended_len);
 
-    str->str[str->len] = '\0';
     str->len += appended_len;
+    str->str[str->len] = '\0';
   }
 
   if (str_extend(str, appended_len) == 0) {
-    return -1;
+    return MEMORY_ALLOCATION_FAILED;
   }
 
   strncpy(&str->str[str->len], appended, appended_len);
   str->len += appended_len;
   str->str[str->len] = '\0';
 
-  return str->len;
+  return SUCCESS;
 }
 
 uint64_t str_extend(string_t *str, uint64_t extend) {
@@ -327,4 +341,18 @@ status_t str_split(const string_t *str, char delimiter, string_list_t *out) {
 
   /* Otherwise, append the last substring. */
   return str_split_append_last_substring(str, current_start, out);
+}
+
+status_t str_append_char(string_t *str, char to_insert) {
+  if (str == NULL) {
+    return -1;
+  }
+
+  const char buf[] = {to_insert, '\0'};
+  int ret = SUCCESS;
+  if ((ret = str_append(str, buf)) != SUCCESS) {
+    return ret;
+  }
+
+  return SUCCESS;
 }

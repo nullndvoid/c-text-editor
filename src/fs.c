@@ -170,3 +170,26 @@ string_t *read_file_to_eof(const char *filename) {
 
   return blocks;
 }
+
+status_t read_file_to_line_buffer(const char *filename,
+                                  string_list_t *line_buffer) {
+  puts(filename);
+  string_t *contents = read_file_to_eof(filename);
+  if (contents == NULL) {
+    return NULL_PTR; // TODO: Add an enum value for file not existing.
+  }
+
+  status_t status = INVALID_ARGUMENT;
+  status = str_split(contents, '\n', line_buffer);
+
+  if (status != SUCCESS) {
+    str_dealloc(contents);
+    return status;
+  }
+
+  /* TODO: Store file/buffer metadata in a struct before wiping this. Note that
+   * the initial file size = contents->len. */
+  str_dealloc(contents);
+
+  return SUCCESS;
+}
