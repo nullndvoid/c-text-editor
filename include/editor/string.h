@@ -10,8 +10,9 @@
 #define STRING_T_ALIGNMENT 32
 
 /* A dynamically-allocated string type. Not optimised but works well for small
- * to medium strings. I hope to store file contents in ropes and just use these
- * strings inside of these.*/
+ * to medium strings. Downside is that the elements are contiguous so
+ * edit operations can have a worst case time complexity of O(n), although we
+ * store the file contents in a list of lines so that is less of a problem. */
 typedef struct string {
   /* The underlying character buffer for the string. */
   char *str;
@@ -26,11 +27,11 @@ typedef struct string {
 
 typedef struct string_list {
   string_t **strings;
+  /* The number of strings in the list. */
   size_t len;
-  /* Used to store the maximum length of the longest string in the list, used
-   * for rendering the string to the screen etc. */
-  size_t maxlen;
 } string_list_t;
+
+/* TODO: Switch to status_t for error codes. */
 
 /*
  * Creates a new empty `string_t`. Returns 0 if no error ocurred, otherwise -1.
