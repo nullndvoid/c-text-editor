@@ -63,6 +63,12 @@ void update_terminal_resize(editor_t *editor) {
     screen->cursor.y--;
   }
 
+  /* Try to expand to the full screen height. */
+  if (height > screen->height && screen->first_line_idx > 0) {
+    screen->first_line_idx--;
+    screen->cursor.y++;
+  }
+
   screen->height = height;
   screen->width = width;
 
@@ -260,6 +266,7 @@ void linebreak_start_of_line(editor_t *editor) {
     trace_exit(clean_up, "Failed to allocate space for a string. Exiting.", "");
   }
 
+  /* If at the end of the file. */
   if (current_y == editor->linebuf.len - 1) {
     if (str_list_append(&editor->linebuf, blank) != SUCCESS) {
       trace_exit(clean_up, "Failed to insert line at index %d. Exiting.",
@@ -273,6 +280,7 @@ void linebreak_start_of_line(editor_t *editor) {
     return;
   }
 
+  /* This duplicates the item at current_y. */
   if (str_list_insert(&editor->linebuf, current_y, line_cpy) != SUCCESS) {
     trace_exit(clean_up, "Failed to insert line at index %d. Exiting.",
                current_y);

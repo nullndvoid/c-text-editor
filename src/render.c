@@ -17,10 +17,6 @@ void render_text_area(editor_t *editor) {
       linebuf.len - editor->screen->first_line_idx;
   unsigned int lines_to_print = min(total_lines_to_draw, height - 1);
 
-  if (total_lines_to_draw < height) {
-    lines_to_print = total_lines_to_draw;
-  }
-
   /* Hide the cursor whilst drawing to the screen. */
   curs_set(0);
 
