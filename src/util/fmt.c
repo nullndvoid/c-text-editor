@@ -10,6 +10,10 @@ string_t *str_fmt(const char *fmt, ...) {
   int output_len = 0;
 
   va_start(var_args, fmt);
+
+  va_list dest;
+  va_copy(dest, var_args);
+
   output_len = vsnprintf(NULL, 0, fmt, var_args);
   va_end(var_args);
 
@@ -28,9 +32,8 @@ string_t *str_fmt(const char *fmt, ...) {
     return NULL;
   }
 
-  va_start(var_args, fmt);
-  ret = vsnprintf(str->str, output_len + 1, fmt, var_args);
-  va_end(var_args);
+  ret = vsnprintf(str->str, output_len + 1, fmt, dest);
+  va_end(dest);
 
   str->len = output_len;
   str->capacity = output_len + 1;
@@ -42,4 +45,18 @@ string_t *str_fmt(const char *fmt, ...) {
   }
 
   return str;
+}
+
+void _trace_exit(const char *filename, int line_no, void clean_up(void),
+                 const char *fmt, ...) {
+  va_list var_args;
+
+  va_start(var_args, fmt);
+  fprintf(stderr, "trace_exit at (%s:%d) with error: ", filename, line_no);
+  vfprintf(stderr, fmt, var_args);
+  fprintf(stderr, "\n");
+  va_end(var_args);
+
+  clean_up();
+  exit(1);
 }

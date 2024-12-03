@@ -14,4 +14,7 @@ string_t *read_file_to_eof(const char *filename);
 status_t read_file_to_line_buffer(const char *filename,
                                   string_list_t *line_buffer);
 
+/* Copies a file.*/
+status_t copy_file(const char *filename, const char *destination);
+
 #endif

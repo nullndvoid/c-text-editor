@@ -2,11 +2,17 @@
 #include <string.h>
 
 #include <editor/editor.h>
+#include <editor/fs.h>
 #include <editor/input.h>
 #include <editor/render.h>
+#include <util/error.h>
 #include <util/fmt.h>
 
 #include <curses.h>
+
+/* Defined as a global variable so the cleanup function does not need an
+ * instance of the editor passed in. */
+editor_t *editor = NULL;
 
 int main(int argc, char **argv) {
   check_args(argc, argv);
@@ -23,8 +29,8 @@ int main(int argc, char **argv) {
     return 1;
   };
 
-  string_list_t linebuf = {.strings = NULL, .len = 0};
-  if (read_file_to_line_buffer(argv[1], &linebuf) != SUCCESS) {
+  string_list_t contents = {};
+  if (read_file_to_line_buffer(argv[1], &contents) != SUCCESS) {
     return 1;
   }
 
@@ -32,31 +38,27 @@ int main(int argc, char **argv) {
   status_bar_t status_bar = {.base_name = base_name, .previous_cursor = cursor};
 
   /* TODO: Current line is not necessarily 0. */
-  editor_t editor = {.screen = &screen,
-                     .current_line = 0,
-                     .linebuf = linebuf,
-                     .filepath = argv[1],
-                     .is_handling_command = false,
-                     .commandbuf = &commandbuf,
-                     .statusbar = &status_bar,
-                     .mode = COMMAND};
+  editor_t new_editor = {.screen = &screen,
+                         .current_line = 0,
+                         .linebuf = contents,
+                         .filepath = argv[1],
+                         .is_handling_command = false,
+                         .commandbuf = &commandbuf,
+                         .statusbar = &status_bar,
+                         .mode = COMMAND,
+                         .should_quit = false};
 
   init_ncurses(&screen);
+  editor = &new_editor;
 
-  bool should_quit = false;
-  while (should_quit == false) {
-    render_status_bar(&editor);
-    render_text_area(&editor);
-    update(&editor, &should_quit);
+  while (editor->should_quit == false) {
+    render_status_bar(editor);
+    render_text_area(editor);
+    update(editor);
     refresh();
   }
 
-  endwin();
-  str_list_dealloc(&editor.linebuf);
-  str_dealloc(editor.commandbuf);
-  str_dealloc(base_name);
-
-  return 0;
+  clean_up();
 }
 
 /* Calls various setup functions for ncurses with some explanatory comments.
@@ -135,4 +137,20 @@ void check_args(int argc, char **argv) {
   for (int i = 1; i < argc; i++) {
     check_args_command_handler(i, argv);
   }
+}
+
+/* Called before exiting. This depends on the fact that editor will stay NULL
+ * until everything is initialised including ncurses. */
+void clean_up() {
+  if (editor == NULL) {
+    return;
+  }
+
+  endwin();
+
+  str_list_dealloc(&editor->linebuf);
+  str_dealloc(editor->commandbuf);
+  str_dealloc((string_t *)editor->statusbar->base_name);
+
+  editor = NULL;
 }

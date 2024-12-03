@@ -93,4 +93,10 @@ status_t str_split(const string_t *str, char delimiter, string_list_t *out);
  * subsequent uses after free. */
 status_t str_list_dealloc(string_list_t *list);
 
+status_t str_list_insert(string_list_t *list, size_t idx, string_t *str);
+
+status_t str_list_replace(string_list_t *list, size_t idx, string_t *str);
+
+status_t str_list_append(string_list_t *out, string_t *str);
+
 #endif

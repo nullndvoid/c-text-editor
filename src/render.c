@@ -13,8 +13,13 @@ void render_text_area(editor_t *editor) {
   string_list_t linebuf = editor->linebuf;
 
   /* Print enough lines to fill the screen, leaving room for the status bar. */
-  unsigned int lines_to_print =
-      ((size_t)height < linebuf.len) ? height - 1 : linebuf.len;
+  unsigned int total_lines_to_draw =
+      linebuf.len - editor->screen->first_line_idx;
+  unsigned int lines_to_print = min(total_lines_to_draw, height - 1);
+
+  if (total_lines_to_draw < height) {
+    lines_to_print = total_lines_to_draw;
+  }
 
   /* Hide the cursor whilst drawing to the screen. */
   curs_set(0);
@@ -24,8 +29,9 @@ void render_text_area(editor_t *editor) {
   int max_lineno_width =
       int_width(linebuf.len, 10); /* NOLINT(readability-magic-numbers) */
 
-  unsigned int gutter_width = max_lineno_width + 4;
+  unsigned int gutter_width = max_lineno_width + GUTTER_WIDTH;
   unsigned int text_width = width - gutter_width;
+  editor->gutter_width = gutter_width;
 
   for (unsigned int screen_y = 0; screen_y < lines_to_print; screen_y++) {
     string_t *line = linebuf.strings[screen_y + screen->first_line_idx];
@@ -96,9 +102,11 @@ void render_status_bar(editor_t *editor) {
   clrtoeol();
 
   move(STATUS_BAR_Y, screen->width - int_width(editor->current_line, 10) -
-                         status_bar->base_name->len - 11);
+                         status_bar->base_name->len -
+                         int_width(editor->screen->cursor.x, 10) - 13);
   printw("[%c] ", editor->mode == NORMAL ? 'N' : 'C');
-  printw("[ %ld | %s ]", editor->current_line + 1, status_bar->base_name->str);
+  printw("[ %ld:%d | %s ]", editor->current_line + 1, editor->screen->cursor.x,
+         status_bar->base_name->str);
 
   if (editor->is_handling_command == false) {
     return;

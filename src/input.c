@@ -1,12 +1,14 @@
 #include <editor/editor.h>
 #include <editor/input.h>
+#include <util/error.h>
+#include <util/fmt.h>
 #include <util/misc.h>
 
 #include <curses.h>
 #include <stdio.h>
 #include <string.h>
 
-void update(editor_t *editor, bool *should_quit) {
+void update(editor_t *editor) {
   int got = getch();
 
   switch (got) {
@@ -42,7 +44,7 @@ void update(editor_t *editor, bool *should_quit) {
 
   default:
     // TODO: Handle 'all' other key presses.
-    update_got_char(editor, got, should_quit);
+    update_got_char(editor, got);
     break;
   }
 }
@@ -198,37 +200,125 @@ void update_got_colon(editor_t *editor) {
   }
 }
 
-void update_got_char(editor_t *editor, int got, bool *should_quit) {
+void update_handle_command_key(editor_t *editor, int got) {
+  switch (got) {
+  case 'h':
+    update_got_left(editor);
+    break;
+
+  case 'j':
+    update_got_down(editor);
+    break;
+
+  case 'k':
+    update_got_up(editor);
+    break;
+
+  case 'l':
+    update_got_right(editor);
+    break;
+
+  default:
+    break;
+  }
+}
+
+void update_command_mode(editor_t *editor, int got) {
   screen_t *screen = editor->screen;
 
-  if (editor->is_handling_command) {
-    /* TODO: Submit the command. */
-    if (got == '\n') {
-      if (strcmp("q", editor->commandbuf->str) == 0) {
-        *should_quit = true;
-        return;
-      }
-
-      editor->is_handling_command = false;
-      str_clear(editor->commandbuf);
-      screen->cursor = editor->statusbar->previous_cursor;
-      return;
-    }
-
-    if (str_append_char(editor->commandbuf, got) != 0) {
-      fprintf(
-          stderr,
-          "Failed to insert char into the command buffer at index %d. Exiting.",
-          screen->cursor.x - COMMAND_PROMPT_WIDTH);
-      *should_quit = true;
-    }
-
-    screen->cursor.x++;
+  if (!editor->is_handling_command) {
+    update_handle_command_key(editor, got);
     return;
   }
 
-  string_t *line = editor->linebuf.strings[editor->current_line];
-  str_append_char(line, got);
+  if (got == '\n') {
+    update_handle_command(editor);
+    editor->is_handling_command = false;
+    str_clear(editor->commandbuf);
+    screen->cursor = editor->statusbar->previous_cursor;
+    return;
+  }
+
+  if (str_append_char(editor->commandbuf, got) != 0) {
+    trace_exit(
+        clean_up,
+        "Failed to insert char into the command buffer at index %d. Exiting.",
+        screen->cursor.x - COMMAND_PROMPT_WIDTH);
+  }
+
+  screen->cursor.x++;
+}
+
+void linebreak_start_of_line(editor_t *editor) {
+  string_list_t lines = editor->linebuf;
+  size_t current_y = editor->current_line;
+  screen_t *screen = editor->screen;
+
+  string_t *blank = str_fmt("");
+  string_t *line_cpy = str_fmt("%s", lines.strings[current_y]);
+  if (blank == NULL || line_cpy == NULL) {
+    trace_exit(clean_up, "Failed to allocate space for a string. Exiting.", "");
+  }
+
+  if (current_y == editor->linebuf.len - 1) {
+    if (str_list_append(&editor->linebuf, blank) != SUCCESS) {
+      trace_exit(clean_up, "Failed to insert line at index %d. Exiting.",
+                 editor->linebuf.len);
+    }
+
+    editor->screen->first_line_idx++;
+    editor->current_line++;
+    editor->screen->cursor.x = 0;
+
+    return;
+  }
+
+  if (str_list_insert(&editor->linebuf, current_y, line_cpy) != SUCCESS) {
+    trace_exit(clean_up, "Failed to insert line at index %d. Exiting.",
+               current_y);
+  }
+
+  if (str_list_replace(&editor->linebuf, current_y, blank) != SUCCESS) {
+    trace_exit(clean_up, "Failed to replace line at index %d. Exiting.",
+               current_y);
+  }
+
+  if (editor->screen->cursor.y == TEXT_AREA_BOTTOM_Y) {
+    editor->screen->first_line_idx++;
+  } else {
+    editor->screen->cursor.y++;
+  }
+
+  editor->current_line++;
+  editor->screen->cursor.x = 0;
+}
+
+void update_got_linebreak(editor_t *editor) {
+  if (editor->screen->cursor.x == 0) {
+    linebreak_start_of_line(editor);
+  }
+}
+
+void update_normal_mode(editor_t *editor, int got) {
+  screen_t *screen = editor->screen;
+
+  switch (got) {
+  case '\n':
+    update_got_linebreak(editor);
+    break;
+
+  default:
+    break;
+  }
+}
+
+void update_got_char(editor_t *editor, int got) {
+  if (editor->mode == COMMAND) {
+    update_command_mode(editor, got);
+    return;
+  }
+
+  update_normal_mode(editor, got);
 }
 
 void update_got_esc(editor_t *editor) {
@@ -244,5 +334,13 @@ void update_got_esc(editor_t *editor) {
     editor->is_handling_command = false;
     str_clear(editor->commandbuf);
     screen->cursor = editor->statusbar->previous_cursor;
+  }
+}
+
+void update_handle_command(editor_t *editor) {
+  /* TODO: Submit the command. */
+  if (strcmp("q", editor->commandbuf->str) == 0) {
+    editor->should_quit = true;
+    return;
   }
 }

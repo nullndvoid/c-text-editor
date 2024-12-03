@@ -1,4 +1,7 @@
+#include <editor/editor.h>
+#include <editor/fs.h>
 #include <editor/string.h>
+#include <util/error.h>
 #include <util/fmt.h>
 
 #include <errno.h>
@@ -174,7 +177,6 @@ string_t *read_file_to_eof(const char *filename) {
 
 status_t read_file_to_line_buffer(const char *filename,
                                   string_list_t *line_buffer) {
-  puts(filename);
   string_t *contents = read_file_to_eof(filename);
   if (contents == NULL) {
     return NULL_PTR; // TODO: Add an enum value for file not existing.
@@ -191,6 +193,24 @@ status_t read_file_to_line_buffer(const char *filename,
   /* TODO: Store file/buffer metadata in a struct before wiping this. Note that
    * the initial file size = contents->len. */
   str_dealloc(contents);
+
+  return SUCCESS;
+}
+
+status_t copy_file(const char *filename, const char *destination) {
+  FILE *source = fopen(filename, "r");
+  if (source == NULL) {
+    char *error = strerror(errno);
+    trace_exit(clean_up, "Error opening file for reads at `%s`. Why: `%s`",
+               filename, error);
+  }
+
+  FILE *dest = fopen(destination, "w");
+  if (dest == NULL) {
+    char *error = strerror(errno);
+    trace_exit(clean_up, "Error opening file for writes at `%s`. Why: `%s`",
+               destination, error);
+  }
 
   return SUCCESS;
 }

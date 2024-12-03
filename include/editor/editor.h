@@ -16,6 +16,7 @@
 /* The width of the command prompt. */
 #define COMMAND_PROMPT_WIDTH 1
 #define COMMAND_PROMPT ":"
+#define GUTTER_WIDTH 4
 
 /* This represents where the cursor should be drawn on the screen. */
 typedef struct cursor {
@@ -60,10 +61,12 @@ typedef struct editor {
   string_t *commandbuf;
   /* A pointer to the status bar struct. */
   status_bar_t *statusbar;
+  int gutter_width;
   /* True if a command is being entered, otherwise we will render the default
    * UI for the status bar.
    */
   bool is_handling_command;
+  bool should_quit;
   /* The mode the editor is in. */
   editor_mode_t mode;
 } editor_t;
@@ -74,4 +77,6 @@ void check_args(int argc, char **argv);
 status_t read_file_to_line_buffer(const char *filename,
                                   string_list_t *line_buffer);
 
+/* Called on exit. If a fatal error occurs, this will run there. */
+void clean_up();
 #endif
