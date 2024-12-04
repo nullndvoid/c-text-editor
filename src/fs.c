@@ -37,22 +37,6 @@ void file_close(const char *filename, FILE *stream) {
   }
 }
 
-/* Prints a formatted error message and exits by returning NULL. return
- * `die(fmt, arg1, arg2, ...);` */
-void *die(const char *fmt, ...) {
-  va_list var_args;
-
-  va_start(var_args, fmt);
-  string_t *output = str_fmt(fmt, var_args);
-  if (output != NULL) {
-    puts(output->str);
-    str_dealloc(output);
-  }
-  va_end(var_args);
-
-  return NULL;
-}
-
 /* Called when fread returns less bytes read than expected, however this is also
  * called by fputs in the `copy_file` function, in which case `blocks` is null.
  */
@@ -82,7 +66,14 @@ string_t *read_file_to_eof(const char *filename) {
   FILE *file = fopen(filename, "r");
   if (file == NULL) {
     char *error = strerror(errno);
-    return die("Error opening file at `%s`. Why: %s.\n", filename, error);
+
+    if (errno == ENOENT) {
+      return NULL;
+    }
+
+    err_log("Error opening file at `%s`. Why: %s.\n", filename, error);
+
+    return NULL;
   }
 
   int res = 0;
@@ -97,19 +88,28 @@ string_t *read_file_to_eof(const char *filename) {
 
   /* Return if the file is actually a directory. */
   if (S_ISDIR(fs_stat.st_mode)) {
-    return die("Error opening file at `%s` because it is a directory.\n",
-               filename);
+    err_log("Error opening file at `%s` because it is a directory.\n",
+            filename);
+
+    file_close(filename, file);
+    return NULL;
   }
 
   if (S_ISBLK(fs_stat.st_mode) || S_ISCHR(fs_stat.st_mode)) {
-    return die("Error opening file at `%s` because it is a block or character "
-               "device.\n",
-               filename);
+    err_log("Error opening file at `%s` because it is a block or character "
+            "device.\n",
+            filename);
+
+    file_close(filename, file);
+    return NULL;
   }
 
   if (S_ISREG(fs_stat.st_mode) != 1) {
-    return die("Error opening file at `%s` because it is not a regular file.\n",
-               filename);
+    err_log("Error opening file at `%s` because it is not a regular file.\n",
+            filename);
+
+    file_close(filename, file);
+    return NULL;
   }
 
   /* File size in bytes / block size = nblocks. Last block won't likely be full.

@@ -1,6 +1,5 @@
 # C Project - Text Editor
-
-This text editor is being written for CSPP Coursework by Jacob Hinchliffe.
+This text editor is being written for CSPP Coursework. 
 
 ## How to compile
 

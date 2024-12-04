@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <editor/changelog.h>
 #include <editor/commands.h>
 #include <editor/editor.h>
 #include <editor/fs.h>
@@ -20,6 +21,10 @@ void run_command_from_args(int argc, char **argv) {
   switch (cmd.type) {
   case HELP:
     help_command();
+    break;
+
+  case CHANGELOG:
+    changelog_command();
     break;
   case CREATE:
     create_command(cmd.args.file_op);

@@ -12,7 +12,7 @@ project(editor VERSION 0.1.0 LANGUAGES C)
 
 # find_package(Curses REQUIRED)
 
-add_executable(editor src/editor.c src/string.c src/fs.c src/commands.c src/util/fmt.c src/util/misc.c)
+add_executable(editor src/editor.c src/string.c src/fs.c src/commands.c src/changelog.c src/util/fmt.c src/util/misc.c)
 
 # Use as required:
 if(USE_ASAN)
@@ -30,8 +30,7 @@ if (CMAKE_BUILD_TYPE STREQUAL "Debug")
   target_compile_definitions(editor PUBLIC DEBUG_PRINT=1)
 endif()
 
-target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include 
-# ${CURSES_INCLUDE_DIR}
+target_include_directories(editor AFTER PUBLIC ${editor_SOURCE_DIR}/include ${editor_SOURCE_DIR}/include/vendor 
 )
 target_link_libraries(editor 
 # ${CURSES_LIBRARIES}

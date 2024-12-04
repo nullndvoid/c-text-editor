@@ -17,6 +17,7 @@ typedef enum command_types {
   INSERT_LINE,
   HELP,
   ERROR,
+  CHANGELOG,
 } command_type_t;
 
 /* Arguments passed to commands which expect a line number and filepath. */
@@ -78,6 +79,9 @@ status_t line_command(command_t cmd);
 
 /* Prints a description of all commands. */
 void help_command();
+
+/* Prints the changelog. */
+void changelog_command();
 
 /* Gets a command struct with the correct type and arguments. If an error
  * occurred during parsing, the type shall be ERROR. */

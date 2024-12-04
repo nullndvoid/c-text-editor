@@ -36,4 +36,7 @@ status_t read_line_from_file(const char *filename, string_t *line,
 status_t save_lines_to_file(string_list_t *lines, const char *dest,
                             uint64_t skip_me);
 
+#include <stdio.h>
+void file_close(const char *filename, FILE *stream);
+
 #endif

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <editor/changelog.h>
 #include <editor/commands.h>
 #include <editor/fs.h>
 #include <util/error.h>
@@ -24,7 +25,7 @@ static t_str_lookup str_lookup[] = {
     {"show", SHOW, 1},          {"copy", COPY, 2},
     {"delete", DELETE, 1},      {"append", APPEND_LINE, 1},
     {"delete", DELETE_LINE, 2}, {"show", SHOW_LINE, 2},
-    {"insert", INSERT_LINE, 2},
+    {"insert", INSERT_LINE, 2}, {"changelog", CHANGELOG, 0},
 };
 
 #define N_KEYS sizeof(str_lookup) / sizeof(t_str_lookup)
@@ -79,6 +80,10 @@ command_t get_command(int argc, char **argv) {
     args.null_op = NULL;
     break;
 
+  case CHANGELOG:
+    args.null_op = NULL;
+    break;
+
   case CREATE:
     args.file_op = argv[2];
     break;
@@ -106,12 +111,98 @@ command_t get_command(int argc, char **argv) {
   return cmd;
 }
 
-status_t delete_command(char *filename) { return delete_file(filename); }
+status_t delete_command(char *filename) {
+  status_t ret = delete_file(filename);
 
-status_t create_command(char *filename) { return create_file(filename); }
+  if (ret != SUCCESS) {
+    return ret;
+  }
 
-/* Inserts a line into a file at a specified line number. If the line_no = 0,
- * then the line is appended instead. */
+  change_t change = {.type = DELETE,
+                     .filename = filename,
+                     .line_no_affected = 0,
+                     .post_line_no = 0};
+
+  ret = write_change_to_file(".changelog", change);
+
+  return ret;
+}
+
+status_t create_command(char *filename) {
+  status_t ret = create_file(filename);
+
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  /* Do not track the changelog file. */
+  if (strcmp(filename, ".changelog") == 0) {
+    return SUCCESS;
+  }
+
+  change_t change = {.type = CREATE,
+                     .filename = filename,
+                     .line_no_affected = 0,
+                     .post_line_no = 0};
+
+  ret = write_change_to_file(".changelog", change);
+
+  return ret;
+}
+
+status_t append_line(line_op_t line_op) {
+  string_t *line = str_fmt("");
+  if (line == NULL) {
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  string_list_t line_buffer = {};
+
+  status_t ret = read_file_to_line_buffer(line_op.filename, &line_buffer);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  uint n_lines = line_buffer.len;
+  str_list_dealloc(&line_buffer);
+
+  ret = read_line_from_file("/dev/stdin", line, 0);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  FILE *file = fopen(line_op.filename, "a");
+  if (file == NULL) {
+    char *error = strerror(errno);
+    err_log("Error opening file for writes (appends) at `%s`. Why: `%s`",
+            line_op.filename, error);
+
+    return FILE_WRITE_FAILED;
+  }
+
+  int written = fputs(line->str, file);
+  if (written < 0) {
+    err_log("Could not write to file at `%s`. Why: `%s`", line_op.filename,
+            strerror(errno));
+
+    return FILE_WRITE_FAILED;
+  }
+
+  file_close(line_op.filename, file);
+
+  change_t change = {.type = APPEND_LINE,
+                     .filename = line_op.filename,
+                     .line_no_affected = n_lines,
+                     .post_line_no = (line->str[line->len - 1] == '\n')
+                                         ? n_lines + 1
+                                         : n_lines};
+
+  ret = write_change_to_file(".changelog", change);
+
+  return ret;
+}
+
+/* Inserts a line into a file at a specified line number. */
 status_t insert_line(line_op_t line_op, uint64_t line_no) {
   string_list_t line_buffer = {};
 
@@ -121,14 +212,10 @@ status_t insert_line(line_op_t line_op, uint64_t line_no) {
     return ret;
   }
 
-  uint64_t line_num = line_no;
-
   if (line_op.lineno > line_buffer.len) {
-    err_log("Warning: Invalid line number was past the end of the file so your "
-            "line will be appended to the end of the file instead.",
-            "");
+    err_log("Warning: Invalid line number was past the end of the file", "");
 
-    line_num = 0;
+    return INVALID_ARGUMENT;
   }
 
   string_t *line = str_fmt("");
@@ -147,19 +234,14 @@ status_t insert_line(line_op_t line_op, uint64_t line_no) {
 
   /* We should not skip currently occupied lines. i.e. if line 1 has some
    * content, shift remaining content to line 2. */
-  if (line_buffer.strings[line_num - 1]->len == 0) {
+  if (line_buffer.strings[line_no - 1]->len == 0) {
     if (line->str[line->len - 1] != '\n' || line->str[0] == '\n') {
-      err_log("%s", line_buffer.strings[line_num - 1]->str);
-      skip_me = line_num;
+      err_log("%s", line_buffer.strings[line_no - 1]->str);
+      skip_me = line_no;
     }
   }
 
-  /* Append mode. */
-  if (line_num == 0) {
-    ret = str_list_insert(&line_buffer, line_buffer.len - 1, line);
-  } else {
-    ret = str_list_insert(&line_buffer, line_num - 1, line);
-  }
+  ret = str_list_insert(&line_buffer, line_no - 1, line);
 
   if (ret != SUCCESS) {
     str_dealloc(line);
@@ -167,7 +249,7 @@ status_t insert_line(line_op_t line_op, uint64_t line_no) {
 
     err_log("Something went wrong while inserting line at line num %d. Error "
             "code: %d.",
-            line_num, ret);
+            line_no, ret);
 
     return ret;
   }
@@ -183,14 +265,22 @@ status_t insert_line(line_op_t line_op, uint64_t line_no) {
     return ret;
   }
 
+  change_t change;
+
+  change = (change_t){.type = INSERT_LINE,
+                      .filename = line_op.filename,
+                      .line_no_affected = line_no,
+                      .post_line_no = line_buffer.len};
+
+  ret = write_change_to_file(".changelog", change);
   str_list_dealloc(&line_buffer);
+
+  if (ret != SUCCESS) {
+    return ret;
+  }
 
   return SUCCESS;
 }
-
-/* Appends a line to the end of a file. If you would like to terminate the line
- * without the newline, just hit Ctrl-D or otherwise send EOF to stdin. */
-status_t append_line(line_op_t line_op) { return insert_line(line_op, 0); }
 
 status_t delete_line(line_op_t line_op) {
   string_list_t contents = {};
@@ -236,24 +326,26 @@ status_t delete_line(line_op_t line_op) {
 }
 
 status_t show_line(line_op_t line_op) {
-  string_t *line = str_fmt("");
-  if (line == NULL) {
-    err_log("Could not allocate memory for your line.", "");
+  string_list_t lines = {};
 
-    return MEMORY_ALLOCATION_FAILED;
-  }
-
-  status_t ret = read_line_from_file(line_op.filename, line, line_op.lineno);
+  status_t ret = read_file_to_line_buffer(line_op.filename, &lines);
 
   if (ret != SUCCESS) {
-    err_log("Could not read line from file. Reason: %d", ret);
+    err_log("Could not read file to line buffer. Line could not be shown, "
+            "reason: %d",
+            ret);
 
     return ret;
   }
 
-  printf("%*s\n",
-         int_width(line_op.lineno, 10), /* NOLINT(readability-magic-numbers) */
-         line->str);
+  if (line_op.lineno > lines.len || line_op.lineno < 1) {
+    err_log("Invalid line number. Line could not be shown.", "");
+
+    return INVALID_ARGUMENT;
+  }
+
+  string_t *line = lines.strings[line_op.lineno - 1];
+  printf("%s", line->str);
 
   return SUCCESS;
 }
@@ -285,25 +377,64 @@ status_t line_command(command_t cmd) {
 void help_command() {
   const char *HELP = "editor usage: editor [command] [args]\n\n"
                      "commands:\n\n"
+                     "help\n"
+                     "changelog\n\n"
                      "create <filename>\n"
                      "copy <src> <dest>\n"
                      "delete <filename>\n"
                      "show <filename>\n"
-                     "help\n"
-                     "append <filename> <line>\n"
+                     "append <filename>\n"
                      "delete <filename> <line>\n"
                      "show <filename> <line>\n"
                      "insert <filename> <line>\n\n"
                      "Appending or inserting a line will take input from stdin "
-                     "until a newline.";
+                     "until a newline or Ctrl-D is encountered.";
   fprintf(stderr, "%s\n", HELP);
 }
 
-status_t copy_command(copy_op_t copy_op) {
-  return copy_file(copy_op.src, copy_op.dest);
+void changelog_command() {
+  changes_t changes = {};
+  parse_file_to_changes(".changelog", &changes);
+
+  if (changes.len == 0) {
+    printf("The changelog is empty right now.\n");
+    return;
+  }
+
+  for (uint i = 0; i < changes.len; i++) {
+    change_t change = changes.changes[i];
+    printf("Changed \"%s\" with operation type %s", change.filename,
+           get_command_str(change.type));
+
+    if (change.line_no_affected == 0) {
+      printf("\n");
+      continue;
+    }
+
+    printf(" at line: %ld. New line count is: %ld\n", change.line_no_affected,
+           change.post_line_no);
+  }
+
+  free(changes.changes);
 }
 
-/* TODO: Output with a paging system. */
+status_t copy_command(copy_op_t copy_op) {
+  status_t ret = copy_file(copy_op.src, copy_op.dest);
+
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  change_t change = {.type = CREATE,
+                     .filename = copy_op.dest,
+                     .line_no_affected = 0,
+                     .post_line_no = 0};
+
+  ret = write_change_to_file(".changelog", change);
+
+  return ret;
+}
+
 status_t show_command(char *filename) {
   string_list_t contents = {};
   status_t ret = read_file_to_line_buffer(filename, &contents);
