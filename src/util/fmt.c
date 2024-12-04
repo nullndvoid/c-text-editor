@@ -60,3 +60,24 @@ void _trace_exit(const char *filename, int line_no, void clean_up(void),
   clean_up();
   exit(1);
 }
+
+void _trace_log(const char *filename, int line_no, const char *fmt, ...) {
+  va_list var_args;
+  va_start(var_args, fmt);
+
+  fprintf(stderr, "trace_log at (%s:%d): ", filename, line_no);
+  vfprintf(stderr, fmt, var_args);
+  fprintf(stderr, "\n");
+
+  va_end(var_args);
+}
+
+void _log(const char *fmt, ...) {
+  va_list var_args;
+  va_start(var_args, fmt);
+
+  vfprintf(stderr, fmt, var_args);
+  fprintf(stderr, "\n");
+
+  va_end(var_args);
+}

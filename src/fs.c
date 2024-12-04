@@ -1,6 +1,7 @@
 #include <editor/editor.h>
 #include <editor/fs.h>
 #include <editor/string.h>
+#include <stdint.h>
 #include <util/error.h>
 #include <util/fmt.h>
 
@@ -29,12 +30,8 @@ long get_block_size(const struct stat *fs_stat) {
 void file_close(const char *filename, FILE *stream) {
   if (fclose(stream) != 0) {
     char *error = strerror(errno);
-    string_t const *output =
-        str_fmt("Error opening file at `%s`. Why: %s.\n", filename, error);
 
-    if (output != NULL) {
-      puts(output->str);
-    }
+    err_log("Error closing file at `%s`. Why: %s.\n", filename, error);
 
     exit(1);
   }
@@ -56,7 +53,9 @@ void *die(const char *fmt, ...) {
   return NULL;
 }
 
-/* Called when fread returns less bytes read than expected. */
+/* Called when fread returns less bytes read than expected, however this is also
+ * called by fputs in the `copy_file` function, in which case `blocks` is null.
+ */
 void fread_error_handler(const char *filename, FILE *stream, string_t *blocks) {
   if (feof(stream) != 1) {
     return;
@@ -68,16 +67,9 @@ void fread_error_handler(const char *filename, FILE *stream, string_t *blocks) {
 
     char *error = strerror(errno);
 
-    string_t *output = str_fmt(
-        "Error reading chunk from file at `%s`. Why: %s.\n", filename, error);
+    err_log("Error reading chunk from file at `%s`. Why: %s.\n", filename,
+            error);
 
-    if (output != NULL) {
-      puts(output->str);
-      str_dealloc(output);
-      exit(1);
-    }
-
-    perror("Error reading chunk from file. Why");
     exit(1);
   }
 }
@@ -197,20 +189,163 @@ status_t read_file_to_line_buffer(const char *filename,
   return SUCCESS;
 }
 
-status_t copy_file(const char *filename, const char *destination) {
-  FILE *source = fopen(filename, "r");
-  if (source == NULL) {
+status_t read_line_from_file(const char *filename, string_t *line,
+                             uint64_t line_no) {
+  struct stat fs_stat = {};
+
+  FILE *stream = fopen(filename, "r");
+  if (stream == NULL) {
     char *error = strerror(errno);
-    trace_exit(clean_up, "Error opening file for reads at `%s`. Why: `%s`",
-               filename, error);
+    err_log("Error opening file for reads at `%s`. Why: `%s`", filename, error);
+
+    return INVALID_ARGUMENT;
   }
 
-  FILE *dest = fopen(destination, "w");
-  if (dest == NULL) {
-    char *error = strerror(errno);
-    trace_exit(clean_up, "Error opening file for writes at `%s`. Why: `%s`",
-               destination, error);
+  if (fstat(fileno(stream), &fs_stat) != 0) {
+    err_log("Could not get fs stat for reading from stream at `%s` (line %d).",
+            "", line_no);
+
+    return INVALID_ARGUMENT;
   }
+
+  int bufsize = get_block_size(&fs_stat);
+  char buf[bufsize];
+  char *line_buf;
+  uint64_t current_line = 1;
+
+  /* Read lines until we get to the line we want. */
+  while ((line_buf = fgets(buf, IO_BUFSIZE, stdin)) != NULL &&
+         current_line <= line_no) {
+    current_line++;
+  }
+
+  /* If the user hits EOF, return an empty string. */
+  if (line_buf == NULL) {
+    fread_error_handler(filename, stream, NULL);
+    line_buf = "";
+  }
+
+  return str_append(line, line_buf);
+}
+
+status_t copy_file(const char *src, const char *dest) {
+  FILE *source = fopen(src, "r");
+  if (source == NULL) {
+    char *error = strerror(errno);
+    err_log("Error opening file for reads at `%s`. Why: `%s`", src, error);
+
+    return INVALID_ARGUMENT;
+  }
+
+  struct stat fs_stat = {};
+  int res = 0;
+  int bufsize;
+
+  res = fstat(fileno(source), &fs_stat);
+  if (res == -1) {
+    bufsize = IO_BUFSIZE;
+  } else {
+    bufsize = get_block_size(&fs_stat);
+  }
+
+  FILE *dest_fp = fopen(dest, "w");
+  if (dest_fp == NULL) {
+    char *error = strerror(errno);
+    err_log("Error opening file for writes at `%s`. Why: `%s`", dest, error);
+
+    return INVALID_ARGUMENT;
+  }
+
+  char buf[bufsize];
+  char *line;
+  int written;
+
+  while ((line = fgets(buf, bufsize, source)) != NULL) {
+    written = fputs(line, dest_fp);
+    if (written < 0) {
+      err_log("Could not write to file at `%s`. Why: `%s`", dest,
+              strerror(errno));
+
+      return FILE_WRITE_FAILED;
+    }
+  }
+
+  if (line == NULL) {
+    /* Exits if an error occurred but ignores EOF. */
+    fread_error_handler(src, source, NULL);
+  }
+
+  file_close(src, source);
+  file_close(dest, dest_fp);
+
+  return SUCCESS;
+}
+
+status_t create_file(const char *filename) {
+  FILE *file = fopen(filename, "w");
+  if (file == NULL) {
+    char *error = strerror(errno);
+    err_log("Error opening file for writes at `%s`. Why: `%s`", filename,
+            error);
+
+    return FILE_WRITE_FAILED;
+  }
+
+  if (fclose(file) != 0) {
+    err_log("Error closing file at `%s`. Why: `%s`", filename, strerror(errno));
+
+    return OTHER_IO;
+  }
+
+  return SUCCESS;
+}
+
+status_t delete_file(const char *filename) {
+  if (remove(filename) != 0) {
+    char *error = strerror(errno);
+    err_log("Error deleting file at `%s`. Why: `%s`", filename, error);
+
+    return OTHER_IO;
+  }
+
+  return SUCCESS;
+}
+
+/* Saves the contents of a line buffer to its file at `dest`. Skipping appending
+ * newlines at the end and `skip_me` if given. */
+status_t save_lines_to_file(string_list_t *lines, const char *dest,
+                            uint64_t skip_me) {
+  FILE *file = fopen(dest, "w");
+  if (file == NULL) {
+    char *error = strerror(errno);
+    err_log("Error opening file for writes at `%s`. Why: `%s`", dest, error);
+
+    return FILE_WRITE_FAILED;
+  }
+
+  for (size_t i = 0; i < lines->len; i++) {
+    string_t *line = lines->strings[i];
+    status_t ret = SUCCESS;
+
+    /* Append a newline if this is not the last line or we are skipping it. */
+    if (i != lines->len - 1 && (i != skip_me - 1)) {
+      ret = str_append(line, "\n");
+    }
+
+    if (ret != SUCCESS) {
+      return ret;
+    }
+
+    int written = fputs(line->str, file);
+    if (written < 0) {
+      err_log("Could not write to file at `%s`. Why: `%s`", dest,
+              strerror(errno));
+
+      return FILE_WRITE_FAILED;
+    }
+  }
+
+  file_close(dest, file);
 
   return SUCCESS;
 }

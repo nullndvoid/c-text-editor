@@ -1,6 +1,6 @@
 # C Project - Text Editor
 
-This text editor is being written for CSPP Coursework.
+This text editor is being written for CSPP Coursework by Jacob Hinchliffe.
 
 ## How to compile
 
@@ -28,8 +28,8 @@ Check [build dependencies](#build-dependencies) before running this command. It 
 * Any modern C compiler (I personally use clang)
 * Ninja
 * CMake
-* ncurses
+* ~~ncurses~~ (had to simplify project to finish it to spec without 1001 bugs.)
 
-## Helpful Dependencies
+## Helpful/Dev Dependencies
 
 * clang-tools / clangd / clang-tidy
