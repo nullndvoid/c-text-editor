@@ -1,9 +1,15 @@
 #!/bin/sh
 
-# A helper build script for the project. Matt should instead follow the documentaion we submit.
+# Use this if you want to debug the build script.
+# set -xe
+
+# A helper build script for the project. Matt should probably follow the documentaion we submit or work it out himself but this is convenient.
 
 make_found=true
 ninja_found=true
+
+# Set the build type to whatever you require.
+cmake_build_type=Release
 
 if ! command -v cmake 2>&1 >/dev/null
 then
@@ -36,9 +42,9 @@ cd ./build
 
 if $ninja_found
 then
-    cmake -GNinja .. && ninja
+    cmake -GNinja -DCMAKE_BUILD_TYPE=${cmake_build_type} .. && ninja -j$(nproc)
 else
-    cmake .. && make
+    cmake -DCMAKE_BUILD_TYPE=${cmake_build_type} .. && make -j$(nproc)
 fi
 
 cd ..

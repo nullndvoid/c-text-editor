@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <editor/editor.h>
 #include <editor/string.h>
 #include <util/error.h>
 #include <util/fmt.h>
@@ -13,20 +14,21 @@ uint64_t str_free_space(const string_t *str) {
   return (str->capacity - str->len);
 }
 
-int str_new(string_t *str) {
+status_t str_new(string_t *str) {
   if (str == NULL) {
-    return -1;
+    return NULL_PTR;
   }
 
   string_t tmp = {.len = 0, .str = NULL, .capacity = 0};
   *str = tmp;
 
-  return 0;
+  return SUCCESS;
 }
 
-int str_new_with_len(string_t *str, uint64_t len) {
-  if (str_new(str) != 0) {
-    return -1;
+status_t str_new_with_len(string_t *str, uint64_t len) {
+  status_t ret = str_new(str);
+  if (ret != SUCCESS) {
+    return ret;
   }
 
   void *buf = calloc(len + 1, sizeof(char));
@@ -36,31 +38,25 @@ int str_new_with_len(string_t *str, uint64_t len) {
 
   if (buf == NULL) {
     char *err = strerror(errno);
-    const string_t *out = str_fmt(
+
+    err_log(
         "Error: Failed to allocate space for string with length %ld. Why: %s\n",
         err);
 
-    if (out == NULL) {
-      perror("Error: Failed to allocate space for string. Why: ");
-      return -1;
-    }
-
-    puts(out->str);
-    str_dealloc(str);
-    return -1;
+    return MEMORY_ALLOCATION_FAILED;
   }
 
   str->str = (char *)buf;
 
-  return 0;
+  return SUCCESS;
 }
 
-int str_new_from_str(string_t *str, const char *original) {
+status_t str_new_from_str(string_t *str, const char *original) {
   uint64_t str_len = strlen(original);
-  int new_len = str_new_with_len(str, str_len);
+  status_t ret = str_new_with_len(str, str_len);
 
-  if (new_len != 0) {
-    return -1;
+  if (ret != SUCCESS) {
+    return ret;
   }
 
   strncpy(str->str, original, str_len);
@@ -86,18 +82,6 @@ void *str_dealloc(string_t *str) {
   return NULL;
 }
 
-void str_clear(string_t *str) {
-  if (str == NULL || str->str == NULL) {
-    return;
-  }
-
-  memset(str->str, 0, str->len);
-  free(str->str);
-  str->str = NULL;
-  str->len = 0;
-  str->capacity = 0;
-}
-
 status_t str_append(string_t *str, const char *appended) {
   if (str == NULL) {
     return NULL_PTR;
@@ -108,8 +92,9 @@ status_t str_append(string_t *str, const char *appended) {
   uint64_t to_allocate = (free_space > appended_len) ? 0 : appended_len + 1;
 
   if (str->str == NULL) {
-    if (str_new_from_str(str, appended) != 0) {
-      return MEMORY_ALLOCATION_FAILED;
+    status_t ret = str_new_from_str(str, appended);
+    if (ret != SUCCESS) {
+      return ret;
     }
 
     return SUCCESS;
@@ -145,8 +130,9 @@ uint64_t str_extend(string_t *str, uint64_t extend) {
   }
 
   if (str->str == NULL) {
-    if (str_new_with_len(str, extend - 1) != 0) {
-      return 0;
+    status_t ret = str_new_with_len(str, extend - 1);
+    if (ret != SUCCESS) {
+      return ret;
     }
 
     return str->capacity;
@@ -176,7 +162,7 @@ string_t *str_substr(const string_t *str, uint64_t start, uint64_t end) {
 
   size_t len = (start == end) ? 1 : end - start;
 
-  if (str_new_with_len(substr, len) != 0) {
+  if (str_new_with_len(substr, len) != SUCCESS) {
     str_dealloc(substr);
 
     return NULL;
@@ -191,31 +177,31 @@ string_t *str_substr(const string_t *str, uint64_t start, uint64_t end) {
   return substr;
 }
 
-status_t str_list_append(string_list_t *out, string_t *str) {
-  if (str == NULL || str->str == NULL || out == NULL) {
+status_t str_list_append(string_list_t *list, string_t *str) {
+  if (str == NULL || str->str == NULL || list == NULL) {
     return NULL_PTR;
   }
 
-  if (out->strings == NULL) {
-    out->strings = (string_t **)malloc(sizeof(string_t *));
-    if (out->strings == NULL) {
+  if (list->strings == NULL) {
+    list->strings = (string_t **)malloc(sizeof(string_t *));
+    if (list->strings == NULL) {
       return MEMORY_ALLOCATION_FAILED;
     }
   }
 
-  if (out->len > 0) {
-    string_t **list = (string_t **)reallocarray(out->strings, out->len + 1,
-                                                sizeof(string_t *));
+  if (list->len > 0) {
+    string_t **new_string_list = (string_t **)reallocarray(
+        list->strings, list->len + 1, sizeof(string_t *));
 
-    if (list == NULL) {
+    if (new_string_list == NULL) {
       return MEMORY_ALLOCATION_FAILED;
     }
 
-    out->strings = list;
+    list->strings = new_string_list;
   }
 
-  out->strings[out->len] = str;
-  out->len++;
+  list->strings[list->len] = str;
+  list->len++;
 
   return SUCCESS;
 }
@@ -228,6 +214,7 @@ status_t str_list_dealloc(string_list_t *list) {
 
     str_dealloc(list->strings[i]);
   }
+
   str_dealloc(list->strings[0]);
   free(list->strings);
 
@@ -268,7 +255,7 @@ status_t str_split_append_last_substring(const string_t *str,
     return NULL_PTR;
   }
 
-  string_t *substr = str_substr(str, current_start, str->len - 1);
+  string_t *substr = str_substr(str, current_start, str->len);
   if (substr == NULL) {
     return MEMORY_ALLOCATION_FAILED;
   }
@@ -399,6 +386,92 @@ status_t str_list_replace(string_list_t *list, size_t idx, string_t *str) {
 
   str_dealloc(list->strings[idx]);
   list->strings[idx] = str;
+
+  return SUCCESS;
+}
+
+status_t str_list_delete(string_list_t *list, size_t idx) {
+  if (list == NULL || list->strings == NULL) {
+    return NULL_PTR;
+  }
+
+  if (idx >= list->len) {
+    return INVALID_ARGUMENT;
+  }
+
+  str_dealloc(list->strings[idx]);
+  for (size_t i = idx; i < list->len - 1; i++) {
+    list->strings[i] = list->strings[i + 1];
+  }
+
+  list->strings[list->len - 1] = NULL;
+
+  string_t **str_list = (string_t **)reallocarray(
+      list->strings, (list->len) - 1, sizeof(string_t *));
+
+  if (str_list == NULL) {
+    return MEMORY_ALLOCATION_FAILED;
+  }
+
+  list->strings = str_list;
+  list->len--;
+
+  return SUCCESS;
+}
+
+status_t str_substr_or_less(const string_t *str, uint64_t start, uint64_t end,
+                            string_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  if (start > end) {
+    start = end;
+  }
+
+  if (end >= str->len) {
+    end = str->len;
+  }
+
+  string_t *outp = str_substr(str, start, end);
+  memcpy(out, outp, sizeof(string_t));
+
+  return SUCCESS;
+}
+
+status_t str_chunks(const string_t *str, uint64_t chunk_size,
+                    string_list_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  if (chunk_size == 0) {
+    return INVALID_ARGUMENT;
+  }
+
+  size_t chunks = str->len / chunk_size;
+
+  for (size_t i = 0; i <= chunks; i++) {
+    string_t *chunk = malloc(sizeof(string_t));
+    if (chunk == NULL) {
+      return MEMORY_ALLOCATION_FAILED;
+    }
+    chunk->heap_allocated = true;
+
+    status_t ret =
+        str_substr_or_less(str, (i * chunk_size), (i + 1) * chunk_size, chunk);
+
+    if (ret != SUCCESS) {
+      return ret;
+    }
+
+    status_t status = str_list_append(out, chunk);
+
+    if (status != SUCCESS) {
+      str_dealloc(chunk);
+      return status;
+    }
+  }
 
   return SUCCESS;
 }
