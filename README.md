@@ -1,6 +1,6 @@
 # C Project - Text Editor
-This text editor is being written for CSPP Coursework. 
-This text editor is being written for CSPP Coursework. 
+
+This text editor is being written for CSPP Coursework.
 
 ## How to compile
 
