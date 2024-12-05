@@ -1,4 +1,3 @@
-#include "editor/pager.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,6 +7,7 @@
 #include <editor/changelog.h>
 #include <editor/commands.h>
 #include <editor/fs.h>
+#include <editor/pager.h>
 #include <util/error.h>
 #include <util/fmt.h>
 #include <util/misc.h>

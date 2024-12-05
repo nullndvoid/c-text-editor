@@ -1,6 +1,6 @@
 # C Project - Text Editor
 
-This text editor is being written for CSPP Coursework.
+This text editor is being written for CSPP Coursework. 
 
 ## How to compile
 
@@ -29,6 +29,13 @@ Check [build dependencies](#build-dependencies) before running this command. It 
 * Ninja
 * CMake
 * ncurses (for paging in the 'show' command).
+* libsodium (for encryption and decryption commands)
+
+## Note To Matt and Others
+
+ncurses and libsodium are normally on your system but you may need to install it manually or by using your package manager. 
+
+For [libsodium, here is the link for how to install it](https://doc.libsodium.org/installation#compilation-on-unix-like-systems)
 
 ## Helpful/Dev Dependencies
 

@@ -12,6 +12,9 @@ project(editor VERSION 0.1.0 LANGUAGES C)
 
 find_package(Curses REQUIRED)
 
+set(Sodium_DIR .cmake)
+find_package(Sodium REQUIRED)
+
 add_executable(editor src/editor.c src/string.c src/fs.c src/commands.c src/changelog.c src/pager.c src/util/fmt.c src/util/misc.c)
 
 # Use as required:
