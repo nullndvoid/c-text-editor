@@ -418,3 +418,60 @@ status_t str_list_delete(string_list_t *list, size_t idx) {
 
   return SUCCESS;
 }
+
+status_t str_substr_or_less(const string_t *str, uint64_t start, uint64_t end,
+                            string_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  if (start > end) {
+    start = end;
+  }
+
+  if (end >= str->len) {
+    end = str->len;
+  }
+
+  string_t *outp = str_substr(str, start, end);
+  memcpy(out, outp, sizeof(string_t));
+
+  return SUCCESS;
+}
+
+status_t str_chunks(const string_t *str, uint64_t chunk_size,
+                    string_list_t *out) {
+  if (str == NULL || str->str == NULL || out == NULL) {
+    return NULL_PTR;
+  }
+
+  if (chunk_size == 0) {
+    return INVALID_ARGUMENT;
+  }
+
+  size_t chunks = str->len / chunk_size;
+
+  for (size_t i = 0; i <= chunks; i++) {
+    string_t *chunk = malloc(sizeof(string_t));
+    if (chunk == NULL) {
+      return MEMORY_ALLOCATION_FAILED;
+    }
+    chunk->heap_allocated = true;
+
+    status_t ret =
+        str_substr_or_less(str, (i * chunk_size), (i + 1) * chunk_size, chunk);
+
+    if (ret != SUCCESS) {
+      return ret;
+    }
+
+    status_t status = str_list_append(out, chunk);
+
+    if (status != SUCCESS) {
+      str_dealloc(chunk);
+      return status;
+    }
+  }
+
+  return SUCCESS;
+}

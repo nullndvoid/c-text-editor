@@ -1,3 +1,4 @@
+#include "editor/pager.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -435,7 +436,61 @@ status_t copy_command(copy_op_t copy_op) {
   return ret;
 }
 
+void update_termsize(screen_t *screen) {
+  uint height;
+  uint width;
+  getmaxyx(stdscr, height, width);
+
+  /* Prevents cutting off the current line by instead shifting first_line_idx
+   * if needed. */
+  if (height < screen->height &&
+      screen->first_line_idx < screen->lines->len - 1 - height) {
+    screen->first_line_idx++;
+  }
+
+  if (height > screen->height && screen->first_line_idx > 0) {
+    screen->first_line_idx--;
+  }
+
+  screen->height = height;
+  screen->width = width;
+
+  clear();
+}
+
+void update_down(screen_t *screen) {
+  string_t *bottom_line =
+      screen->lines->strings[-1 + screen->height + screen->first_line_idx];
+
+  if (bottom_line == screen->lines->strings[screen->lines->len - 1]) {
+    return;
+  }
+
+  screen->first_line_idx++;
+}
+
+void update_up(screen_t *screen) {
+  if (screen->first_line_idx > 0) {
+    screen->first_line_idx--;
+  }
+}
+
 status_t show_command(char *filename) {
+  // string_list_t contents = {};
+  // status_t ret = read_file_to_line_buffer(filename, &contents);
+
+  // if (ret != SUCCESS) {
+  //   return ret;
+  // }
+
+  // int max_int_width =
+  //     int_width(contents.len, 10); /* NOLINT(readability-*) (base 10 is
+  //                                     regarded as a magic number.) */
+
+  // for (uint i = 0; i < contents.len; i++) {
+  //   printf("%*d | %s\n", max_int_width, i + 1, contents.strings[i]->str);
+  // }
+
   string_list_t contents = {};
   status_t ret = read_file_to_line_buffer(filename, &contents);
 
@@ -443,13 +498,37 @@ status_t show_command(char *filename) {
     return ret;
   }
 
-  int max_int_width =
-      int_width(contents.len, 10); /* NOLINT(readability-*) (base 10 is
-                                      regarded as a magic number.) */
+  screen_t screen = {
+      .lines = &contents, .first_line_idx = 0, .should_quit = false};
 
-  for (uint i = 0; i < contents.len; i++) {
-    printf("%*d | %s\n", max_int_width, i + 1, contents.strings[i]->str);
+  init_pager(&screen);
+
+  while (!screen.should_quit) {
+    refresh_pager(&screen);
+
+    int got = getch();
+
+    switch (got) {
+
+    case KEY_UP:
+      update_up(&screen);
+      break;
+
+    case KEY_DOWN:
+      update_down(&screen);
+      break;
+
+    case 'q':
+      screen.should_quit = true;
+      break;
+
+    case KEY_RESIZE:
+      update_termsize(&screen);
+      break;
+    }
   }
+
+  close_pager(&screen);
 
   return SUCCESS;
 }

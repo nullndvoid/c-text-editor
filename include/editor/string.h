@@ -94,4 +94,8 @@ status_t str_list_merge(string_list_t *list, string_t *out);
 
 status_t str_list_delete(string_list_t *list, size_t idx);
 
+/* Splits a string into chunks of size `chunk_size`. */
+status_t str_chunks(const string_t *str, uint64_t chunk_size,
+                    string_list_t *out);
+
 #endif
