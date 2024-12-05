@@ -33,3 +33,8 @@ Check [build dependencies](#build-dependencies) before running this command. It 
 ## Helpful/Dev Dependencies
 
 * clang-tools / clangd / clang-tidy
+
+
+If you are cloning this repo, it is probably out of date. The code in cspp-coursework.zip as submitted is our final version.
+
+Thanks!
