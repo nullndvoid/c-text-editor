@@ -476,21 +476,6 @@ void update_up(screen_t *screen) {
 }
 
 status_t show_command(char *filename) {
-  // string_list_t contents = {};
-  // status_t ret = read_file_to_line_buffer(filename, &contents);
-
-  // if (ret != SUCCESS) {
-  //   return ret;
-  // }
-
-  // int max_int_width =
-  //     int_width(contents.len, 10); /* NOLINT(readability-*) (base 10 is
-  //                                     regarded as a magic number.) */
-
-  // for (uint i = 0; i < contents.len; i++) {
-  //   printf("%*d | %s\n", max_int_width, i + 1, contents.strings[i]->str);
-  // }
-
   string_list_t contents = {};
   status_t ret = read_file_to_line_buffer(filename, &contents);
 
