@@ -38,35 +38,49 @@ void refresh_pager(screen_t *screen) {
 
   uint gutter_width = GUTTER_WIDTH + max_line_num_width;
 
-  uint offset_y = 0;
   uint first_line_idx = screen->first_line_idx;
   uint available_width = screen->width - gutter_width - 4;
+  uint should_skip_n_lines = 0;
+  bool prev_line_was_wrapped = false;
+  string_t *end_of_wrapped_line;
 
   for (uint i = 0; i < lines_to_print; i++) {
     string_t *line = lines->strings[i + screen->first_line_idx];
 
     /* Wrap lines that are too long. */
     if (line->len > available_width) {
-      offset_y++;
-
       string_list_t out = {};
       status_t ret = str_chunks(line, available_width, &out);
-
-      mvprintw(i, 0, "%*d |", max_line_num_width, i + 1 + first_line_idx);
-      mvprintw(i, gutter_width - 1, "%s\n", out.strings[0]->str);
 
       if (ret != SUCCESS) {
         return;
       }
 
+      should_skip_n_lines += out.len - 1;
+
+      mvprintw(i, 0, "%*d |", max_line_num_width, i + 1 + first_line_idx);
+      mvprintw(i, gutter_width - 1, "%s", out.strings[0]->str);
+
       for (uint j = 1; j < out.len; j++) {
-        mvprintw(i + j, gutter_width - 1, "%s\n", out.strings[j]->str);
+        move(i + j, GUTTER_WIDTH - 1);
+        clrtoeol();
+        printw("| %s", out.strings[j]->str);
       }
+
+      end_of_wrapped_line = out.strings[out.len - 1];
+      prev_line_was_wrapped = true;
 
       continue;
     }
 
-    mvprintw(i + offset_y, 0, "%*d | %s\n", max_line_num_width,
+    if (prev_line_was_wrapped) {
+      move(i + should_skip_n_lines - 1, gutter_width - 1);
+      clrtoeol();
+      printw("%s", end_of_wrapped_line->str);
+      prev_line_was_wrapped = false;
+    }
+
+    mvprintw(i + should_skip_n_lines, 0, "%*d | %s\n", max_line_num_width,
              i + 1 + first_line_idx, line->str);
   }
 
